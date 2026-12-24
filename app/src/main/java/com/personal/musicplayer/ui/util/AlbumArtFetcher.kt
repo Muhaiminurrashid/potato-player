@@ -15,7 +15,21 @@ import coil.fetch.Fetcher
 import coil.key.Keyer
 import coil.request.Options
 import androidx.core.graphics.drawable.toDrawable
+import com.personal.musicplayer.data.model.Album
 import com.personal.musicplayer.data.model.Song
+
+enum class SongSortOrder(val label: String) {
+    TITLE_ASC("Title A–Z"),
+    DATE_ADDED_DESC("Recently Added"),
+    ARTIST_ASC("Artist"),
+    DURATION_DESC("Duration")
+}
+
+enum class AlbumSortOrder(val label: String) {
+    TITLE_ASC("Title A–Z"),
+    ARTIST_ASC("Artist"),
+    TRACK_COUNT_DESC("Most Tracks")
+}
 
 data class AudioArtworkRequest(
     val contentUri: Uri,
@@ -107,6 +121,38 @@ object MusicUtils {
         if (trimmed.isEmpty()) return songs
         return songs.filter { song ->
             matchesQuery(song.title, song.artist, song.album, trimmed)
+        }
+    }
+
+    fun sortSongs(songs: List<Song>, order: SongSortOrder): List<Song> {
+        return when (order) {
+            SongSortOrder.TITLE_ASC -> songs.sortedBy { it.title.lowercase() }
+            SongSortOrder.DATE_ADDED_DESC -> songs.sortedByDescending { it.dateAdded }
+            SongSortOrder.ARTIST_ASC -> songs.sortedWith(
+                compareBy<Song> { it.artist.lowercase() }.thenBy { it.title.lowercase() }
+            )
+            SongSortOrder.DURATION_DESC -> songs.sortedByDescending { it.durationMs }
+        }
+    }
+
+    fun filterAlbums(albums: List<Album>, query: String): List<Album> {
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) return albums
+        return albums.filter { album ->
+            album.title.contains(trimmed, ignoreCase = true) ||
+                album.artist.contains(trimmed, ignoreCase = true)
+        }
+    }
+
+    fun sortAlbums(albums: List<Album>, order: AlbumSortOrder): List<Album> {
+        return when (order) {
+            AlbumSortOrder.TITLE_ASC -> albums.sortedBy { it.title.lowercase() }
+            AlbumSortOrder.ARTIST_ASC -> albums.sortedWith(
+                compareBy<Album> { it.artist.lowercase() }.thenBy { it.title.lowercase() }
+            )
+            AlbumSortOrder.TRACK_COUNT_DESC -> albums.sortedWith(
+                compareByDescending<Album> { it.songs.size }.thenBy { it.title.lowercase() }
+            )
         }
     }
 }

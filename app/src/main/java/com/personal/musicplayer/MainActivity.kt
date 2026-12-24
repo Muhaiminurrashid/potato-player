@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -91,7 +92,10 @@ private fun MusicPlayerApp(viewModel: MusicViewModel = viewModel()) {
     val isScanning by viewModel.isScanning.collectAsStateWithLifecycle()
     val filteredSongs by viewModel.filteredSongs.collectAsStateWithLifecycle()
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
-    val albums by viewModel.albums.collectAsStateWithLifecycle()
+    val songSortOrder by viewModel.songSortOrder.collectAsStateWithLifecycle()
+    val albums by viewModel.filteredAlbums.collectAsStateWithLifecycle()
+    val albumSearchQuery by viewModel.albumSearchQuery.collectAsStateWithLifecycle()
+    val albumSortOrder by viewModel.albumSortOrder.collectAsStateWithLifecycle()
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
     val favoriteIds by viewModel.favoriteIds.collectAsStateWithLifecycle()
     val favoriteSongs by viewModel.favoriteSongs.collectAsStateWithLifecycle()
@@ -254,10 +258,12 @@ private fun MusicPlayerApp(viewModel: MusicViewModel = viewModel()) {
                         0 -> SongsScreen(
                             songs = filteredSongs,
                             searchQuery = searchQuery,
+                            sortOrder = songSortOrder,
                             currentSongId = playbackState.currentSong?.id,
                             favoriteIds = favoriteIds,
                             isScanning = isScanning,
                             onSearchQueryChange = viewModel::updateSearchQuery,
+                            onSortOrderChange = viewModel::updateSongSortOrder,
                             onSongClick = { song -> viewModel.playSong(song, filteredSongs) },
                             onShuffleAll = { viewModel.shuffleAndPlay(filteredSongs) },
                             onPlayAll = {
@@ -265,17 +271,37 @@ private fun MusicPlayerApp(viewModel: MusicViewModel = viewModel()) {
                             },
                             onRescan = viewModel::rescanLibrary,
                             onToggleFavorite = viewModel::toggleFavorite,
-                            onAddToPlaylist = { song -> songPendingPlaylist = song }
+                            onAddToPlaylist = { song -> songPendingPlaylist = song },
+                            onPlayNext = { song ->
+                                viewModel.playNext(song)
+                                Toast.makeText(context, "Playing next", Toast.LENGTH_SHORT).show()
+                            },
+                            onAddToQueue = { song ->
+                                viewModel.addToQueue(song)
+                                Toast.makeText(context, "Added to queue", Toast.LENGTH_SHORT).show()
+                            }
                         )
 
                         1 -> AlbumsScreen(
                             albums = albums,
+                            searchQuery = albumSearchQuery,
+                            sortOrder = albumSortOrder,
                             currentSongId = playbackState.currentSong?.id,
                             favoriteIds = favoriteIds,
+                            onSearchQueryChange = viewModel::updateAlbumSearchQuery,
+                            onSortOrderChange = viewModel::updateAlbumSortOrder,
                             onPlayAlbumSong = viewModel::playSong,
                             onShuffleSongs = viewModel::shuffleAndPlay,
                             onToggleFavorite = viewModel::toggleFavorite,
-                            onAddToPlaylist = { song -> songPendingPlaylist = song }
+                            onAddToPlaylist = { song -> songPendingPlaylist = song },
+                            onPlayNext = { song ->
+                                viewModel.playNext(song)
+                                Toast.makeText(context, "Playing next", Toast.LENGTH_SHORT).show()
+                            },
+                            onAddToQueue = { song ->
+                                viewModel.addToQueue(song)
+                                Toast.makeText(context, "Added to queue", Toast.LENGTH_SHORT).show()
+                            }
                         )
 
                         else -> PlaylistsScreen(
@@ -290,7 +316,15 @@ private fun MusicPlayerApp(viewModel: MusicViewModel = viewModel()) {
                             onPlaySongs = viewModel::playSong,
                             onShuffleSongs = viewModel::shuffleAndPlay,
                             onToggleFavorite = viewModel::toggleFavorite,
-                            onAddToPlaylist = { song -> songPendingPlaylist = song }
+                            onAddToPlaylist = { song -> songPendingPlaylist = song },
+                            onPlayNext = { song ->
+                                viewModel.playNext(song)
+                                Toast.makeText(context, "Playing next", Toast.LENGTH_SHORT).show()
+                            },
+                            onAddToQueue = { song ->
+                                viewModel.addToQueue(song)
+                                Toast.makeText(context, "Added to queue", Toast.LENGTH_SHORT).show()
+                            }
                         )
                     }
                 }
@@ -315,7 +349,8 @@ private fun MusicPlayerApp(viewModel: MusicViewModel = viewModel()) {
                 onCycleRepeat = viewModel::cycleRepeatMode,
                 onToggleFavorite = viewModel::toggleFavorite,
                 onAddToPlaylist = { song -> songPendingPlaylist = song },
-                onSelectQueueIndex = viewModel::skipToQueueIndex
+                onSelectQueueIndex = viewModel::skipToQueueIndex,
+                onRemoveFromQueue = viewModel::removeFromQueue
             )
         }
 

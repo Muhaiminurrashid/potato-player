@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Subtle outer ring -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,26 A28,28 0 1,1 53.99,26 Z"
+        android:strokeWidth="3.5"
+        android:strokeColor="#1ED760" />
+
+    <!-- Crisp music note / play wave emblem -->
+    <path
+        android:fillColor="#1ED760"
+        android:pathData="M48,38 L66,34 L66,61.5 C66,65.09 62.87,68 59,68 C55.13,68 52,65.09 52,61.5 C52,57.91 55.13,55 59,55 C60.45,55 61.8,55.41 62.9,56.11 L62.9,41.6 L51.1,44.2 L51.1,64.5 C51.1,68.09 47.97,71 44.1,71 C40.23,71 37.1,68.09 37.1,64.5 C37.1,60.91 40.23,58 44.1,58 C45.55,58 46.9,58.41 48,59.11 L48,38 Z" />
+</vector>

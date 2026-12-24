@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -29,6 +31,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -65,8 +68,10 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 import androidx.media3.common.Player
 import com.personal.musicplayer.data.model.Song
 import com.personal.musicplayer.playback.PlaybackState
@@ -94,7 +99,8 @@ fun NowPlayingSheet(
     onCycleRepeat: () -> Unit,
     onToggleFavorite: (Long) -> Unit,
     onAddToPlaylist: (Song) -> Unit,
-    onSelectQueueIndex: (Int) -> Unit
+    onSelectQueueIndex: (Int) -> Unit,
+    onRemoveFromQueue: (Int) -> Unit
 ) {
     val song = playbackState.currentSong ?: return
     val isFavorite = song.id in favoriteIds
@@ -115,6 +121,11 @@ fun NowPlayingSheet(
         label = "artworkScale"
     )
     var dragAccumulated by remember { mutableFloatStateOf(0f) }
+    var verticalDragOffset by remember { mutableFloatStateOf(0f) }
+    val animatedOffsetY by animateFloatAsState(
+        targetValue = verticalDragOffset,
+        label = "sheetSwipeOffset"
+    )
 
     // 100% opaque Spotify-style gradient blended over solid #121212
     val topColor = lerp(SpotifyBaseDark, dominantColor, 0.58f)
@@ -124,6 +135,23 @@ fun NowPlayingSheet(
         color = SpotifyBaseDark,
         modifier = Modifier
             .fillMaxSize()
+            .offset { IntOffset(0, animatedOffsetY.roundToInt()) }
+            .pointerInput(Unit) {
+                detectVerticalDragGestures(
+                    onVerticalDrag = { _, dragAmount ->
+                        verticalDragOffset = (verticalDragOffset + dragAmount).coerceAtLeast(0f)
+                    },
+                    onDragEnd = {
+                        if (verticalDragOffset > 280f) {
+                            verticalDragOffset = 0f
+                            onCollapse()
+                        } else {
+                            verticalDragOffset = 0f
+                        }
+                    },
+                    onDragCancel = { verticalDragOffset = 0f }
+                )
+            }
             .clickable(
                 indication = null,
                 interactionSource = remember { MutableInteractionSource() },
@@ -493,6 +521,19 @@ fun NowPlayingSheet(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
+                            }
+                            if (playbackState.queue.size > 1 && !isCurrent) {
+                                IconButton(
+                                    onClick = { onRemoveFromQueue(index) },
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Close,
+                                        contentDescription = "Remove from queue",
+                                        tint = TextSecondary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
                             }
                         }
                     }

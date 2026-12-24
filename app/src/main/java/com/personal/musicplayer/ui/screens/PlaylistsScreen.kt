@@ -72,7 +72,9 @@ fun PlaylistsScreen(
     onPlaySongs: (Song, List<Song>) -> Unit,
     onShuffleSongs: (List<Song>) -> Unit,
     onToggleFavorite: (Long) -> Unit,
-    onAddToPlaylist: (Song) -> Unit
+    onAddToPlaylist: (Song) -> Unit,
+    onPlayNext: (Song) -> Unit,
+    onAddToQueue: (Song) -> Unit
 ) {
     var selectedPlaylistId by remember { mutableStateOf<Long?>(null) }
     var viewingFavorites by remember { mutableStateOf(false) }
@@ -97,6 +99,8 @@ fun PlaylistsScreen(
                 onShuffle = { onShuffleSongs(favoriteSongs) },
                 onToggleFavorite = onToggleFavorite,
                 onAddToPlaylist = onAddToPlaylist,
+                onPlayNext = onPlayNext,
+                onAddToQueue = onAddToQueue,
                 onRemoveFromPlaylist = null,
                 onRename = null,
                 onDelete = null
@@ -118,6 +122,8 @@ fun PlaylistsScreen(
                 onShuffle = { onShuffleSongs(selectedPlaylist.songs) },
                 onToggleFavorite = onToggleFavorite,
                 onAddToPlaylist = onAddToPlaylist,
+                onPlayNext = onPlayNext,
+                onAddToQueue = onAddToQueue,
                 onRemoveFromPlaylist = { songId ->
                     onRemoveSongFromPlaylist(selectedPlaylist.id, songId)
                 },
@@ -301,6 +307,8 @@ private fun PlaylistDetailView(
     onShuffle: () -> Unit,
     onToggleFavorite: (Long) -> Unit,
     onAddToPlaylist: (Song) -> Unit,
+    onPlayNext: (Song) -> Unit,
+    onAddToQueue: (Song) -> Unit,
     onRemoveFromPlaylist: ((Long) -> Unit)?,
     onRename: ((String) -> Unit)?,
     onDelete: (() -> Unit)?
@@ -421,6 +429,8 @@ private fun PlaylistDetailView(
                         onClick = { onSongClick(song) },
                         onToggleFavorite = { onToggleFavorite(song.id) },
                         onAddToPlaylistClick = { onAddToPlaylist(song) },
+                        onPlayNext = { onPlayNext(song) },
+                        onAddToQueue = { onAddToQueue(song) },
                         extraMenuActionLabel = if (onRemoveFromPlaylist != null) "Remove from playlist" else null,
                         onExtraMenuAction = onRemoveFromPlaylist?.let { remove -> { remove(song.id) } }
                     )
