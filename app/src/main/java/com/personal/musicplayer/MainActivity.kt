@@ -1,0 +1,360 @@
+package com.personal.musicplayer
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Album
+import androidx.compose.material.icons.filled.LibraryMusic
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.personal.musicplayer.data.model.Song
+import com.personal.musicplayer.ui.MusicViewModel
+import com.personal.musicplayer.ui.components.AddToPlaylistDialog
+import com.personal.musicplayer.ui.components.MiniPlayer
+import com.personal.musicplayer.ui.screens.AlbumsScreen
+import com.personal.musicplayer.ui.screens.NowPlayingSheet
+import com.personal.musicplayer.ui.screens.PlaylistsScreen
+import com.personal.musicplayer.ui.screens.SongsScreen
+import com.personal.musicplayer.ui.theme.BackgroundDark
+import com.personal.musicplayer.ui.theme.OfflineMusicPlayerTheme
+import com.personal.musicplayer.ui.theme.PrimaryAccent
+import com.personal.musicplayer.ui.theme.SurfaceDark
+import com.personal.musicplayer.ui.theme.TextPrimary
+import com.personal.musicplayer.ui.theme.TextSecondary
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            OfflineMusicPlayerTheme {
+                MusicPlayerApp()
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MusicPlayerApp(viewModel: MusicViewModel = viewModel()) {
+    val context = LocalContext.current
+    val hasPermission by viewModel.hasPermission.collectAsStateWithLifecycle()
+    val isScanning by viewModel.isScanning.collectAsStateWithLifecycle()
+    val filteredSongs by viewModel.filteredSongs.collectAsStateWithLifecycle()
+    val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
+    val albums by viewModel.albums.collectAsStateWithLifecycle()
+    val playlists by viewModel.playlists.collectAsStateWithLifecycle()
+    val favoriteIds by viewModel.favoriteIds.collectAsStateWithLifecycle()
+    val favoriteSongs by viewModel.favoriteSongs.collectAsStateWithLifecycle()
+    val playbackState by viewModel.playbackState.collectAsStateWithLifecycle()
+    val dominantColor by viewModel.dominantColor.collectAsStateWithLifecycle()
+
+    val audioPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        Manifest.permission.READ_MEDIA_AUDIO
+    } else {
+        Manifest.permission.READ_EXTERNAL_STORAGE
+    }
+
+    val permissionsToRequest = remember {
+        buildList {
+            add(audioPermission)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                add(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }.toTypedArray()
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        val audioGranted = grants[audioPermission] == true ||
+            ContextCompat.checkSelfPermission(context, audioPermission) == PackageManager.PERMISSION_GRANTED
+        viewModel.onPermissionResult(audioGranted)
+    }
+
+    LaunchedEffect(Unit) {
+        val granted = ContextCompat.checkSelfPermission(context, audioPermission) == PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            viewModel.onPermissionResult(true)
+        } else {
+            permissionLauncher.launch(permissionsToRequest)
+        }
+    }
+
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var isNowPlayingOpen by remember { mutableStateOf(false) }
+    var songPendingPlaylist by remember { mutableStateOf<Song?>(null) }
+
+    BackHandler(enabled = isNowPlayingOpen) {
+        isNowPlayingOpen = false
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(BackgroundDark)
+    ) {
+        Scaffold(
+            containerColor = BackgroundDark,
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Text(
+                            text = when (selectedTab) {
+                                0 -> "Pulse Offline"
+                                1 -> "Albums"
+                                else -> "Playlists"
+                            },
+                            fontWeight = FontWeight.Bold,
+                            color = TextPrimary
+                        )
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = BackgroundDark
+                    )
+                )
+            },
+            bottomBar = {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    if (playbackState.currentSong != null) {
+                        MiniPlayer(
+                            playbackState = playbackState,
+                            accentColor = dominantColor,
+                            onTogglePlayPause = viewModel::togglePlayPause,
+                            onSkipNext = viewModel::skipNext,
+                            onSkipPrevious = viewModel::skipPrevious,
+                            onExpand = { isNowPlayingOpen = true }
+                        )
+                    }
+
+                    NavigationBar(containerColor = SurfaceDark) {
+                        NavigationBarItem(
+                            selected = selectedTab == 0,
+                            onClick = { selectedTab = 0 },
+                            icon = { Icon(Icons.Default.LibraryMusic, contentDescription = "Songs") },
+                            label = { Text("Songs") },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = PrimaryAccent,
+                                selectedTextColor = PrimaryAccent,
+                                unselectedIconColor = TextSecondary,
+                                unselectedTextColor = TextSecondary,
+                                indicatorColor = PrimaryAccent.copy(alpha = 0.14f)
+                            )
+                        )
+                        NavigationBarItem(
+                            selected = selectedTab == 1,
+                            onClick = { selectedTab = 1 },
+                            icon = { Icon(Icons.Default.Album, contentDescription = "Albums") },
+                            label = { Text("Albums") },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = PrimaryAccent,
+                                selectedTextColor = PrimaryAccent,
+                                unselectedIconColor = TextSecondary,
+                                unselectedTextColor = TextSecondary,
+                                indicatorColor = PrimaryAccent.copy(alpha = 0.14f)
+                            )
+                        )
+                        NavigationBarItem(
+                            selected = selectedTab == 2,
+                            onClick = { selectedTab = 2 },
+                            icon = { Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = "Playlists") },
+                            label = { Text("Playlists") },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = PrimaryAccent,
+                                selectedTextColor = PrimaryAccent,
+                                unselectedIconColor = TextSecondary,
+                                unselectedTextColor = TextSecondary,
+                                indicatorColor = PrimaryAccent.copy(alpha = 0.14f)
+                            )
+                        )
+                    }
+                }
+            }
+        ) { innerPadding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                if (!hasPermission) {
+                    PermissionPrompt(
+                        onGrantClick = { permissionLauncher.launch(permissionsToRequest) }
+                    )
+                } else {
+                    when (selectedTab) {
+                        0 -> SongsScreen(
+                            songs = filteredSongs,
+                            searchQuery = searchQuery,
+                            currentSongId = playbackState.currentSong?.id,
+                            favoriteIds = favoriteIds,
+                            isScanning = isScanning,
+                            onSearchQueryChange = viewModel::updateSearchQuery,
+                            onSongClick = { song -> viewModel.playSong(song, filteredSongs) },
+                            onShuffleAll = { viewModel.shuffleAndPlay(filteredSongs) },
+                            onPlayAll = {
+                                filteredSongs.firstOrNull()?.let { viewModel.playSong(it, filteredSongs) }
+                            },
+                            onRescan = viewModel::rescanLibrary,
+                            onToggleFavorite = viewModel::toggleFavorite,
+                            onAddToPlaylist = { song -> songPendingPlaylist = song }
+                        )
+
+                        1 -> AlbumsScreen(
+                            albums = albums,
+                            currentSongId = playbackState.currentSong?.id,
+                            favoriteIds = favoriteIds,
+                            onPlayAlbumSong = viewModel::playSong,
+                            onShuffleSongs = viewModel::shuffleAndPlay,
+                            onToggleFavorite = viewModel::toggleFavorite,
+                            onAddToPlaylist = { song -> songPendingPlaylist = song }
+                        )
+
+                        else -> PlaylistsScreen(
+                            playlists = playlists,
+                            favoriteSongs = favoriteSongs,
+                            currentSongId = playbackState.currentSong?.id,
+                            favoriteIds = favoriteIds,
+                            onCreatePlaylist = viewModel::createPlaylist,
+                            onRenamePlaylist = viewModel::renamePlaylist,
+                            onDeletePlaylist = viewModel::deletePlaylist,
+                            onRemoveSongFromPlaylist = viewModel::removeSongFromPlaylist,
+                            onPlaySongs = viewModel::playSong,
+                            onShuffleSongs = viewModel::shuffleAndPlay,
+                            onToggleFavorite = viewModel::toggleFavorite,
+                            onAddToPlaylist = { song -> songPendingPlaylist = song }
+                        )
+                    }
+                }
+            }
+        }
+
+        AnimatedVisibility(
+            visible = isNowPlayingOpen && playbackState.currentSong != null,
+            enter = slideInVertically(initialOffsetY = { it }),
+            exit = slideOutVertically(targetOffsetY = { it })
+        ) {
+            NowPlayingSheet(
+                playbackState = playbackState,
+                dominantColor = dominantColor,
+                favoriteIds = favoriteIds,
+                onCollapse = { isNowPlayingOpen = false },
+                onTogglePlayPause = viewModel::togglePlayPause,
+                onSeekTo = viewModel::seekTo,
+                onSkipNext = viewModel::skipNext,
+                onSkipPrevious = viewModel::skipPrevious,
+                onToggleShuffle = viewModel::toggleShuffle,
+                onCycleRepeat = viewModel::cycleRepeatMode,
+                onToggleFavorite = viewModel::toggleFavorite,
+                onAddToPlaylist = { song -> songPendingPlaylist = song },
+                onSelectQueueIndex = viewModel::skipToQueueIndex
+            )
+        }
+
+        songPendingPlaylist?.let { pendingSong ->
+            AddToPlaylistDialog(
+                song = pendingSong,
+                playlists = playlists,
+                onSelectPlaylist = { playlistId ->
+                    viewModel.addSongToPlaylist(playlistId, pendingSong.id)
+                },
+                onCreateNewPlaylist = { name ->
+                    viewModel.createPlaylist(name)
+                },
+                onDismiss = { songPendingPlaylist = null }
+            )
+        }
+    }
+}
+
+@Composable
+private fun PermissionPrompt(onGrantClick: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Icon(
+            imageVector = Icons.Default.MusicNote,
+            contentDescription = null,
+            tint = PrimaryAccent,
+            modifier = Modifier.size(64.dp)
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        Text(
+            text = "Audio Access Needed",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = TextPrimary
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = "Allow access to your device's audio files so Pulse Offline can scan and play your music.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = TextSecondary,
+            textAlign = TextAlign.Center
+        )
+        Spacer(modifier = Modifier.height(24.dp))
+        Button(
+            onClick = onGrantClick,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = PrimaryAccent,
+                contentColor = BackgroundDark
+            )
+        ) {
+            Text("Grant Permission", fontWeight = FontWeight.SemiBold)
+        }
+    }
+}

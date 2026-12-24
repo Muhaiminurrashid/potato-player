@@ -1,0 +1,203 @@
+package com.personal.musicplayer.ui
+
+import android.app.Application
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.media.MediaMetadataRetriever
+import android.os.Build
+import android.util.Size
+import androidx.compose.ui.graphics.Color
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.palette.graphics.Palette
+import com.personal.musicplayer.data.local.MusicDatabase
+import com.personal.musicplayer.data.model.Album
+import com.personal.musicplayer.data.model.Playlist
+import com.personal.musicplayer.data.model.Song
+import com.personal.musicplayer.data.repository.MusicRepository
+import com.personal.musicplayer.playback.PlaybackState
+import com.personal.musicplayer.playback.PlayerConnection
+import com.personal.musicplayer.ui.theme.SurfaceElevated
+import com.personal.musicplayer.ui.util.MusicUtils
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+class MusicViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val database = MusicDatabase.getInstance(application)
+    private val repository = MusicRepository(application, database.playlistDao())
+    private val playerConnection = PlayerConnection(application)
+
+    private val _hasPermission = MutableStateFlow(false)
+    val hasPermission: StateFlow<Boolean> = _hasPermission.asStateFlow()
+
+    private val _isScanning = MutableStateFlow(false)
+    val isScanning: StateFlow<Boolean> = _isScanning.asStateFlow()
+
+    private val _searchQuery = MutableStateFlow("")
+    val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
+
+    private val _dominantColor = MutableStateFlow(SurfaceElevated)
+    val dominantColor: StateFlow<Color> = _dominantColor.asStateFlow()
+
+    val songs: StateFlow<List<Song>> = repository.songs
+    val albums: StateFlow<List<Album>> = repository.albums
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val playlists: StateFlow<List<Playlist>> = repository.playlists
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val favoriteIds: StateFlow<Set<Long>> = repository.favoriteIds
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
+
+    val filteredSongs: StateFlow<List<Song>> = combine(songs, searchQuery) { all, query ->
+        MusicUtils.filterSongs(all, query)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val favoriteSongs: StateFlow<List<Song>> = combine(songs, favoriteIds) { all, favs ->
+        all.filter { it.id in favs }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val playbackState: StateFlow<PlaybackState> = playerConnection.playbackState
+
+    init {
+        playerConnection.connect()
+        viewModelScope.launch {
+            var lastSongId: Long? = null
+            playbackState.collect { state ->
+                val current = state.currentSong
+                if (current != null && current.id != lastSongId) {
+                    lastSongId = current.id
+                    extractDominantColor(current)
+                }
+            }
+        }
+    }
+
+    fun onPermissionResult(granted: Boolean) {
+        _hasPermission.value = granted
+        if (granted) {
+            rescanLibrary()
+        }
+    }
+
+    fun rescanLibrary() {
+        if (_isScanning.value) return
+        viewModelScope.launch {
+            _isScanning.value = true
+            try {
+                val scanned = repository.scanDeviceMusic()
+                playerConnection.updateCatalog(scanned)
+            } finally {
+                _isScanning.value = false
+            }
+        }
+    }
+
+    fun updateSearchQuery(query: String) {
+        _searchQuery.value = query
+    }
+
+    fun playSong(song: Song, queue: List<Song> = filteredSongs.value) {
+        playerConnection.playSong(song, queue)
+    }
+
+    fun shuffleAndPlay(queue: List<Song> = songs.value) {
+        playerConnection.shuffleAndPlay(queue)
+    }
+
+    fun togglePlayPause() = playerConnection.togglePlayPause()
+    fun seekTo(positionMs: Long) = playerConnection.seekTo(positionMs)
+    fun skipNext() = playerConnection.skipNext()
+    fun skipPrevious() = playerConnection.skipPrevious()
+    fun toggleShuffle() = playerConnection.toggleShuffle()
+    fun cycleRepeatMode() = playerConnection.cycleRepeatMode()
+    fun skipToQueueIndex(index: Int) = playerConnection.skipToQueueIndex(index)
+
+    fun toggleFavorite(songId: Long) {
+        viewModelScope.launch {
+            repository.toggleFavorite(songId)
+        }
+    }
+
+    fun createPlaylist(name: String) {
+        viewModelScope.launch {
+            repository.createPlaylist(name)
+        }
+    }
+
+    fun renamePlaylist(playlistId: Long, newName: String) {
+        viewModelScope.launch {
+            repository.renamePlaylist(playlistId, newName)
+        }
+    }
+
+    fun deletePlaylist(playlistId: Long) {
+        viewModelScope.launch {
+            repository.deletePlaylist(playlistId)
+        }
+    }
+
+    fun addSongToPlaylist(playlistId: Long, songId: Long) {
+        viewModelScope.launch {
+            repository.addSongToPlaylist(playlistId, songId)
+        }
+    }
+
+    fun removeSongFromPlaylist(playlistId: Long, songId: Long) {
+        viewModelScope.launch {
+            repository.removeSongFromPlaylist(playlistId, songId)
+        }
+    }
+
+    private fun extractDominantColor(song: Song) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val bitmap = loadSongBitmap(song)
+            if (bitmap == null) {
+                _dominantColor.value = SurfaceElevated
+                return@launch
+            }
+            val palette = Palette.from(bitmap).generate()
+            val rgb = palette.getVibrantColor(
+                palette.getMutedColor(
+                    palette.getDominantColor(0xFF1E1E24.toInt())
+                )
+            )
+            withContext(Dispatchers.Main) {
+                _dominantColor.value = Color(rgb)
+            }
+        }
+    }
+
+    private fun loadSongBitmap(song: Song): Bitmap? {
+        val ctx = getApplication<Application>()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            runCatching {
+                return ctx.contentResolver.loadThumbnail(song.contentUri, Size(256, 256), null)
+            }
+        }
+        runCatching {
+            val retriever = MediaMetadataRetriever()
+            try {
+                retriever.setDataSource(ctx, song.contentUri)
+                val bytes = retriever.embeddedPicture
+                if (bytes != null) {
+                    return BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                }
+            } finally {
+                retriever.release()
+            }
+        }
+        return null
+    }
+
+    override fun onCleared() {
+        playerConnection.release()
+        super.onCleared()
+    }
+}
