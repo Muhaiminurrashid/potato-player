@@ -2,8 +2,11 @@ package com.personal.musicplayer.data.repository
 
 import android.content.ContentUris
 import android.content.Context
+import android.database.ContentObserver
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.provider.MediaStore
 import com.personal.musicplayer.data.local.FavoriteSongEntity
 import com.personal.musicplayer.data.local.PlaylistDao
@@ -12,13 +15,17 @@ import com.personal.musicplayer.data.local.PlaylistSongCrossRef
 import com.personal.musicplayer.data.model.Album
 import com.personal.musicplayer.data.model.Playlist
 import com.personal.musicplayer.data.model.Song
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class MusicRepository(
@@ -27,6 +34,36 @@ class MusicRepository(
 ) {
     private val _songs = MutableStateFlow<List<Song>>(emptyList())
     val songs: StateFlow<List<Song>> = _songs.asStateFlow()
+
+    private var mediaObserver: ContentObserver? = null
+    private var debounceJob: Job? = null
+
+    fun startObservingMediaStore(scope: CoroutineScope, onMediaChanged: () -> Unit) {
+        if (mediaObserver != null) return
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                debounceJob?.cancel()
+                debounceJob = scope.launch {
+                    delay(1200L)
+                    onMediaChanged()
+                }
+            }
+        }
+        mediaObserver = observer
+        context.contentResolver.registerContentObserver(
+            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+            true,
+            observer
+        )
+    }
+
+    fun stopObservingMediaStore() {
+        debounceJob?.cancel()
+        mediaObserver?.let { observer ->
+            runCatching { context.contentResolver.unregisterContentObserver(observer) }
+        }
+        mediaObserver = null
+    }
 
     val albums: Flow<List<Album>> = _songs.map { songList ->
         songList

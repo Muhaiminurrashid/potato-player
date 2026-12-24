@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -52,6 +53,7 @@ fun MiniPlayer(
     onTogglePlayPause: () -> Unit,
     onSkipNext: () -> Unit,
     onSkipPrevious: () -> Unit,
+    onDismiss: () -> Unit,
     onExpand: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -63,6 +65,7 @@ fun MiniPlayer(
     }
 
     var dragAccumulated by remember { mutableFloatStateOf(0f) }
+    var verticalDragAccumulated by remember { mutableFloatStateOf(0f) }
     val tintedSurface = lerp(SurfaceElevated, accentColor, 0.24f)
 
     Surface(
@@ -79,6 +82,19 @@ fun MiniPlayer(
                             onSkipNext()
                         } else if (dragAccumulated > 80f) {
                             onSkipPrevious()
+                        }
+                    }
+                )
+            }
+            .pointerInput(song.id) {
+                detectVerticalDragGestures(
+                    onDragStart = { verticalDragAccumulated = 0f },
+                    onVerticalDrag = { _, dragAmount -> verticalDragAccumulated += dragAmount },
+                    onDragEnd = {
+                        if (verticalDragAccumulated > 70f) {
+                            onDismiss()
+                        } else if (verticalDragAccumulated < -70f) {
+                            onExpand()
                         }
                     }
                 )

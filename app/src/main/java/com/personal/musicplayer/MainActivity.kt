@@ -99,8 +99,9 @@ private fun MusicPlayerApp(viewModel: MusicViewModel = viewModel()) {
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
     val favoriteIds by viewModel.favoriteIds.collectAsStateWithLifecycle()
     val favoriteSongs by viewModel.favoriteSongs.collectAsStateWithLifecycle()
-    val playbackState by viewModel.playbackState.collectAsStateWithLifecycle()
+    val currentSongId by viewModel.currentSongId.collectAsStateWithLifecycle()
     val dominantColor by viewModel.dominantColor.collectAsStateWithLifecycle()
+    val sleepTimer by viewModel.sleepTimer.collectAsStateWithLifecycle()
 
     val audioPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         Manifest.permission.READ_MEDIA_AUDIO
@@ -170,6 +171,7 @@ private fun MusicPlayerApp(viewModel: MusicViewModel = viewModel()) {
                 }
             },
             bottomBar = {
+                val playbackState by viewModel.playbackState.collectAsStateWithLifecycle()
                 Column(modifier = Modifier.fillMaxWidth()) {
                     if (playbackState.currentSong != null) {
                         MiniPlayer(
@@ -178,6 +180,7 @@ private fun MusicPlayerApp(viewModel: MusicViewModel = viewModel()) {
                             onTogglePlayPause = viewModel::togglePlayPause,
                             onSkipNext = viewModel::skipNext,
                             onSkipPrevious = viewModel::skipPrevious,
+                            onDismiss = viewModel::dismissPlayback,
                             onExpand = { isNowPlayingOpen = true }
                         )
                     }
@@ -259,7 +262,7 @@ private fun MusicPlayerApp(viewModel: MusicViewModel = viewModel()) {
                             songs = filteredSongs,
                             searchQuery = searchQuery,
                             sortOrder = songSortOrder,
-                            currentSongId = playbackState.currentSong?.id,
+                            currentSongId = currentSongId,
                             favoriteIds = favoriteIds,
                             isScanning = isScanning,
                             onSearchQueryChange = viewModel::updateSearchQuery,
@@ -286,7 +289,7 @@ private fun MusicPlayerApp(viewModel: MusicViewModel = viewModel()) {
                             albums = albums,
                             searchQuery = albumSearchQuery,
                             sortOrder = albumSortOrder,
-                            currentSongId = playbackState.currentSong?.id,
+                            currentSongId = currentSongId,
                             favoriteIds = favoriteIds,
                             onSearchQueryChange = viewModel::updateAlbumSearchQuery,
                             onSortOrderChange = viewModel::updateAlbumSortOrder,
@@ -307,7 +310,7 @@ private fun MusicPlayerApp(viewModel: MusicViewModel = viewModel()) {
                         else -> PlaylistsScreen(
                             playlists = playlists,
                             favoriteSongs = favoriteSongs,
-                            currentSongId = playbackState.currentSong?.id,
+                            currentSongId = currentSongId,
                             favoriteIds = favoriteIds,
                             onCreatePlaylist = viewModel::createPlaylist,
                             onRenamePlaylist = viewModel::renamePlaylist,
@@ -332,14 +335,16 @@ private fun MusicPlayerApp(viewModel: MusicViewModel = viewModel()) {
         }
 
         AnimatedVisibility(
-            visible = isNowPlayingOpen && playbackState.currentSong != null,
+            visible = isNowPlayingOpen && currentSongId != null,
             enter = slideInVertically(initialOffsetY = { it }),
             exit = slideOutVertically(targetOffsetY = { it })
         ) {
+            val playbackState by viewModel.playbackState.collectAsStateWithLifecycle()
             NowPlayingSheet(
                 playbackState = playbackState,
                 dominantColor = dominantColor,
                 favoriteIds = favoriteIds,
+                sleepTimer = sleepTimer,
                 onCollapse = { isNowPlayingOpen = false },
                 onTogglePlayPause = viewModel::togglePlayPause,
                 onSeekTo = viewModel::seekTo,
@@ -350,7 +355,10 @@ private fun MusicPlayerApp(viewModel: MusicViewModel = viewModel()) {
                 onToggleFavorite = viewModel::toggleFavorite,
                 onAddToPlaylist = { song -> songPendingPlaylist = song },
                 onSelectQueueIndex = viewModel::skipToQueueIndex,
-                onRemoveFromQueue = viewModel::removeFromQueue
+                onRemoveFromQueue = viewModel::removeFromQueue,
+                onSetSleepTimerMinutes = viewModel::setSleepTimerMinutes,
+                onSetSleepAtEndOfTrack = viewModel::setSleepAtEndOfTrack,
+                onCancelSleepTimer = viewModel::cancelSleepTimer
             )
         }
 

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
@@ -36,10 +37,13 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
@@ -272,11 +276,31 @@ fun SongsScreen(
                 )
             }
         } else {
+            val listState = rememberLazyListState()
+            var visibleCount by remember(songs, searchQuery, sortOrder) { mutableIntStateOf(30) }
+            val pagedSongs = remember(songs, visibleCount) {
+                songs.take(visibleCount)
+            }
+
+            LaunchedEffect(listState, songs.size) {
+                snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
+                    .collect { lastVisible ->
+                        if (lastVisible >= visibleCount - 8 && visibleCount < songs.size) {
+                            visibleCount = (visibleCount + 30).coerceAtMost(songs.size)
+                        }
+                    }
+            }
+
             LazyColumn(
+                state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = 140.dp)
             ) {
-                items(songs, key = { it.id }) { song ->
+                items(
+                    items = pagedSongs,
+                    key = { it.id },
+                    contentType = { "song" }
+                ) { song ->
                     SongRow(
                         song = song,
                         isCurrent = song.id == currentSongId,
