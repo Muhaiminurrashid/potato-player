@@ -21,15 +21,14 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -41,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.personal.musicplayer.data.model.Album
 import com.personal.musicplayer.data.model.Song
 import com.personal.musicplayer.ui.components.AlbumArtwork
@@ -85,14 +85,14 @@ fun AlbumsScreen(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center
         ) {
-            Text("No albums found", color = TextSecondary)
+            Text("No albums found", fontSize = 13.sp, color = TextSecondary)
         }
     } else {
         LazyVerticalGrid(
             columns = GridCells.Fixed(2),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 140.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
+            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 140.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
             modifier = Modifier.fillMaxSize()
         ) {
             items(albums, key = { it.id }) { album ->
@@ -103,16 +103,16 @@ fun AlbumsScreen(
                 ) {
                     AlbumArtwork(
                         song = album.songs.firstOrNull(),
-                        cornerRadius = 12.dp,
-                        iconSize = 42.dp,
+                        cornerRadius = 10.dp,
+                        iconSize = 38.dp,
                         modifier = Modifier
                             .fillMaxWidth()
                             .aspectRatio(1f)
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = album.title,
-                        style = MaterialTheme.typography.bodyMedium,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = TextPrimary,
                         maxLines = 1,
@@ -120,7 +120,7 @@ fun AlbumsScreen(
                     )
                     Text(
                         text = "${album.artist} • ${album.songs.size} tracks",
-                        style = MaterialTheme.typography.bodySmall,
+                        fontSize = 11.sp,
                         color = TextSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -147,19 +147,23 @@ private fun AlbumDetailView(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 6.dp),
+                .padding(horizontal = 6.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onBack) {
+            IconButton(
+                onClick = onBack,
+                modifier = Modifier.size(36.dp)
+            ) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                     contentDescription = "Back",
-                    tint = TextPrimary
+                    tint = TextPrimary,
+                    modifier = Modifier.size(20.dp)
                 )
             }
             Text(
                 text = "Album",
-                style = MaterialTheme.typography.titleMedium,
+                fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = TextPrimary
             )
@@ -173,40 +177,44 @@ private fun AlbumDetailView(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 24.dp, vertical = 8.dp),
+                        .padding(horizontal = 20.dp, vertical = 6.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     AlbumArtwork(
                         song = album.songs.firstOrNull(),
-                        cornerRadius = 16.dp,
-                        iconSize = 56.dp,
-                        modifier = Modifier.size(180.dp)
+                        cornerRadius = 14.dp,
+                        iconSize = 50.dp,
+                        modifier = Modifier.size(156.dp)
                     )
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
                     Text(
                         text = album.title,
-                        style = MaterialTheme.typography.titleLarge,
+                        fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
-                        color = TextPrimary
+                        color = TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = "${album.artist} • ${album.songs.size} tracks",
-                        style = MaterialTheme.typography.bodyMedium,
+                        fontSize = 12.sp,
                         color = TextSecondary
                     )
-                    Spacer(modifier = Modifier.height(14.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Button(
                             onClick = onShuffle,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = PrimaryAccent,
                                 contentColor = BackgroundDark
                             ),
-                            shape = RoundedCornerShape(24.dp)
+                            shape = RoundedCornerShape(18.dp),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                            modifier = Modifier.height(32.dp)
                         ) {
-                            Icon(Icons.Default.Shuffle, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Shuffle", fontWeight = FontWeight.SemiBold)
+                            Icon(Icons.Rounded.Shuffle, contentDescription = null, modifier = Modifier.size(15.dp))
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text("Shuffle", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
                         FilledTonalButton(
                             onClick = onPlayAll,
@@ -214,14 +222,16 @@ private fun AlbumDetailView(
                                 containerColor = SurfaceElevated,
                                 contentColor = TextPrimary
                             ),
-                            shape = RoundedCornerShape(24.dp)
+                            shape = RoundedCornerShape(18.dp),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                            modifier = Modifier.height(32.dp)
                         ) {
-                            Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Play All")
+                            Text("Play All", fontSize = 12.sp, fontWeight = FontWeight.Medium)
                         }
                     }
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                 }
             }
 

@@ -18,20 +18,19 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -49,6 +48,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.personal.musicplayer.data.model.Playlist
 import com.personal.musicplayer.data.model.Song
 import com.personal.musicplayer.ui.components.AlbumArtwork
@@ -132,8 +132,8 @@ fun PlaylistsScreen(
         else -> {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 140.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 140.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 item {
                     Row(
@@ -143,7 +143,7 @@ fun PlaylistsScreen(
                     ) {
                         Text(
                             text = "Your Playlists",
-                            style = MaterialTheme.typography.titleMedium,
+                            fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
                             color = TextPrimary
                         )
@@ -152,11 +152,14 @@ fun PlaylistsScreen(
                             colors = ButtonDefaults.filledTonalButtonColors(
                                 containerColor = SurfaceElevated,
                                 contentColor = PrimaryAccent
-                            )
+                            ),
+                            shape = RoundedCornerShape(18.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                            modifier = Modifier.height(32.dp)
                         ) {
-                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("New Playlist")
+                            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("New Playlist", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -166,18 +169,18 @@ fun PlaylistsScreen(
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(RoundedCornerShape(12.dp))
                             .clickable { viewingFavorites = true },
                         color = SurfaceElevated
                     ) {
                         Row(
-                            modifier = Modifier.padding(14.dp),
+                            modifier = Modifier.padding(10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(56.dp)
-                                    .clip(RoundedCornerShape(10.dp))
+                                    .size(48.dp)
+                                    .clip(RoundedCornerShape(8.dp))
                                     .background(
                                         Brush.linearGradient(
                                             listOf(Color(0xFF450AF5), Color(0xFFC4EFD9))
@@ -186,23 +189,23 @@ fun PlaylistsScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.Favorite,
+                                    imageVector = Icons.Rounded.Favorite,
                                     contentDescription = null,
                                     tint = Color.White,
-                                    modifier = Modifier.size(28.dp)
+                                    modifier = Modifier.size(22.dp)
                                 )
                             }
-                            Spacer(modifier = Modifier.width(14.dp))
+                            Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "Favorites",
-                                    style = MaterialTheme.typography.titleMedium,
+                                    fontSize = 14.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = TextPrimary
                                 )
                                 Text(
                                     text = "${favoriteSongs.size} liked tracks",
-                                    style = MaterialTheme.typography.bodySmall,
+                                    fontSize = 12.sp,
                                     color = TextSecondary
                                 )
                             }
@@ -214,24 +217,24 @@ fun PlaylistsScreen(
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(RoundedCornerShape(12.dp))
                             .clickable { selectedPlaylistId = playlist.id },
                         color = SurfaceElevated
                     ) {
                         Row(
-                            modifier = Modifier.padding(14.dp),
+                            modifier = Modifier.padding(10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             AlbumArtwork(
                                 song = playlist.songs.firstOrNull(),
-                                modifier = Modifier.size(56.dp),
-                                cornerRadius = 10.dp
+                                modifier = Modifier.size(48.dp),
+                                cornerRadius = 8.dp
                             )
-                            Spacer(modifier = Modifier.width(14.dp))
+                            Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = playlist.name,
-                                    style = MaterialTheme.typography.titleMedium,
+                                    fontSize = 14.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = TextPrimary,
                                     maxLines = 1,
@@ -239,7 +242,7 @@ fun PlaylistsScreen(
                                 )
                                 Text(
                                     text = "${playlist.songs.size} tracks",
-                                    style = MaterialTheme.typography.bodySmall,
+                                    fontSize = 12.sp,
                                     color = TextSecondary
                                 )
                             }
@@ -254,7 +257,7 @@ fun PlaylistsScreen(
         AlertDialog(
             onDismissRequest = { showCreateDialog = false },
             containerColor = SurfaceElevated,
-            title = { Text("Create Playlist", color = TextPrimary) },
+            title = { Text("Create Playlist", fontSize = 17.sp, color = TextPrimary) },
             text = {
                 OutlinedTextField(
                     value = newPlaylistName,
@@ -309,19 +312,23 @@ private fun PlaylistDetailView(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 6.dp),
+                .padding(horizontal = 6.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onBack) {
+            IconButton(
+                onClick = onBack,
+                modifier = Modifier.size(36.dp)
+            ) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                     contentDescription = "Back",
-                    tint = TextPrimary
+                    tint = TextPrimary,
+                    modifier = Modifier.size(20.dp)
                 )
             }
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleMedium,
+                fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
                 color = TextPrimary,
                 maxLines = 1,
@@ -329,13 +336,29 @@ private fun PlaylistDetailView(
                 modifier = Modifier.weight(1f)
             )
             if (isCustomPlaylist && onRename != null) {
-                IconButton(onClick = { showRenameDialog = true }) {
-                    Icon(Icons.Default.Edit, contentDescription = "Rename", tint = TextSecondary)
+                IconButton(
+                    onClick = { showRenameDialog = true },
+                    modifier = Modifier.size(34.dp)
+                ) {
+                    Icon(
+                        Icons.Rounded.Edit,
+                        contentDescription = "Rename",
+                        tint = TextSecondary,
+                        modifier = Modifier.size(18.dp)
+                    )
                 }
             }
             if (isCustomPlaylist && onDelete != null) {
-                IconButton(onClick = onDelete) {
-                    Icon(Icons.Default.Delete, contentDescription = "Delete", tint = TextSecondary)
+                IconButton(
+                    onClick = onDelete,
+                    modifier = Modifier.size(34.dp)
+                ) {
+                    Icon(
+                        Icons.Rounded.Delete,
+                        contentDescription = "Delete",
+                        tint = TextSecondary,
+                        modifier = Modifier.size(18.dp)
+                    )
                 }
             }
         }
@@ -343,8 +366,8 @@ private fun PlaylistDetailView(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(horizontal = 14.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Button(
@@ -354,11 +377,13 @@ private fun PlaylistDetailView(
                     containerColor = PrimaryAccent,
                     contentColor = BackgroundDark
                 ),
-                shape = RoundedCornerShape(24.dp)
+                shape = RoundedCornerShape(18.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                modifier = Modifier.height(32.dp)
             ) {
-                Icon(Icons.Default.Shuffle, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text("Shuffle", fontWeight = FontWeight.SemiBold)
+                Icon(Icons.Rounded.Shuffle, contentDescription = null, modifier = Modifier.size(15.dp))
+                Spacer(modifier = Modifier.width(5.dp))
+                Text("Shuffle", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             }
             FilledTonalButton(
                 onClick = onPlayAll,
@@ -367,19 +392,21 @@ private fun PlaylistDetailView(
                     containerColor = SurfaceElevated,
                     contentColor = TextPrimary
                 ),
-                shape = RoundedCornerShape(24.dp)
+                shape = RoundedCornerShape(18.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                modifier = Modifier.height(32.dp)
             ) {
-                Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(4.dp))
-                Text("Play All")
+                Text("Play All", fontSize = 12.sp, fontWeight = FontWeight.Medium)
             }
             Spacer(modifier = Modifier.weight(1f))
-            Text("${songs.size} tracks", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+            Text("${songs.size} tracks", fontSize = 12.sp, color = TextSecondary)
         }
 
         if (songs.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("No songs in this playlist yet", color = TextSecondary)
+                Text("No songs in this playlist yet", fontSize = 13.sp, color = TextSecondary)
             }
         } else {
             LazyColumn(
@@ -406,7 +433,7 @@ private fun PlaylistDetailView(
         AlertDialog(
             onDismissRequest = { showRenameDialog = false },
             containerColor = SurfaceElevated,
-            title = { Text("Rename Playlist", color = TextPrimary) },
+            title = { Text("Rename Playlist", fontSize = 17.sp, color = TextPrimary) },
             text = {
                 OutlinedTextField(
                     value = renameText,

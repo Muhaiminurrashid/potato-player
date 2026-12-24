@@ -15,13 +15,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,10 +32,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.personal.musicplayer.playback.PlaybackState
 import com.personal.musicplayer.ui.theme.PrimaryAccent
 import com.personal.musicplayer.ui.theme.SurfaceElevated
@@ -62,12 +63,13 @@ fun MiniPlayer(
     }
 
     var dragAccumulated by remember { mutableFloatStateOf(0f) }
+    val tintedSurface = lerp(SurfaceElevated, accentColor, 0.24f)
 
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 4.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(10.dp))
             .pointerInput(song.id) {
                 detectHorizontalDragGestures(
                     onDragStart = { dragAccumulated = 0f },
@@ -82,7 +84,7 @@ fun MiniPlayer(
                 )
             }
             .clickable(onClick = onExpand),
-        color = SurfaceElevated,
+        color = tintedSurface,
         tonalElevation = 6.dp
     ) {
         Column {
@@ -90,29 +92,29 @@ fun MiniPlayer(
                 progress = { progress },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(2.5.dp),
+                    .height(2.dp),
                 color = PrimaryAccent,
-                trackColor = accentColor.copy(alpha = 0.25f)
+                trackColor = Color.White.copy(alpha = 0.14f)
             )
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(accentColor.copy(alpha = 0.14f))
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                    .background(tintedSurface)
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 AlbumArtwork(
                     song = song,
-                    modifier = Modifier.size(44.dp),
-                    cornerRadius = 8.dp
+                    modifier = Modifier.size(40.dp),
+                    cornerRadius = 6.dp
                 )
 
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(10.dp))
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = song.title,
-                        style = MaterialTheme.typography.bodyMedium,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = TextPrimary,
                         maxLines = 1,
@@ -120,26 +122,34 @@ fun MiniPlayer(
                     )
                     Text(
                         text = song.artist,
-                        style = MaterialTheme.typography.bodySmall,
+                        fontSize = 11.sp,
                         color = TextSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
 
-                IconButton(onClick = onTogglePlayPause) {
+                IconButton(
+                    onClick = onTogglePlayPause,
+                    modifier = Modifier.size(36.dp)
+                ) {
                     Icon(
-                        imageVector = if (playbackState.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                        imageVector = if (playbackState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                         contentDescription = "Play or Pause",
-                        tint = TextPrimary
+                        tint = TextPrimary,
+                        modifier = Modifier.size(22.dp)
                     )
                 }
 
-                IconButton(onClick = onSkipNext) {
+                IconButton(
+                    onClick = onSkipNext,
+                    modifier = Modifier.size(36.dp)
+                ) {
                     Icon(
-                        imageVector = Icons.Default.SkipNext,
+                        imageVector = Icons.Rounded.SkipNext,
                         contentDescription = "Next",
-                        tint = TextPrimary
+                        tint = TextPrimary,
+                        modifier = Modifier.size(22.dp)
                     )
                 }
             }
