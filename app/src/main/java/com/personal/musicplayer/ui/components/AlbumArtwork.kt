@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
+import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
+import androidx.compose.material.icons.rounded.AddToQueue
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.GraphicEq
@@ -134,6 +136,8 @@ fun SongRow(
     onClick: () -> Unit,
     onToggleFavorite: () -> Unit,
     onAddToPlaylistClick: () -> Unit,
+    onPlayNext: (() -> Unit)? = null,
+    onAddToQueue: (() -> Unit)? = null,
     extraMenuActionLabel: String? = null,
     onExtraMenuAction: (() -> Unit)? = null
 ) {
@@ -219,6 +223,40 @@ fun SongRow(
                 onDismissRequest = { menuExpanded = false },
                 containerColor = SurfaceElevated
             ) {
+                if (onPlayNext != null) {
+                    DropdownMenuItem(
+                        text = { Text("Play next", fontSize = 13.sp, color = TextPrimary) },
+                        leadingIcon = {
+                            Icon(
+                                Icons.AutoMirrored.Rounded.PlaylistPlay,
+                                contentDescription = null,
+                                tint = TextPrimary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        onClick = {
+                            menuExpanded = false
+                            onPlayNext()
+                        }
+                    )
+                }
+                if (onAddToQueue != null) {
+                    DropdownMenuItem(
+                        text = { Text("Add to queue", fontSize = 13.sp, color = TextPrimary) },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Rounded.AddToQueue,
+                                contentDescription = null,
+                                tint = TextPrimary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        onClick = {
+                            menuExpanded = false
+                            onAddToQueue()
+                        }
+                    )
+                }
                 DropdownMenuItem(
                     text = { Text("Add to playlist", fontSize = 13.sp, color = TextPrimary) },
                     leadingIcon = {

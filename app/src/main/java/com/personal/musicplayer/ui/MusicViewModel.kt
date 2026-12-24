@@ -18,7 +18,9 @@ import com.personal.musicplayer.data.repository.MusicRepository
 import com.personal.musicplayer.playback.PlaybackState
 import com.personal.musicplayer.playback.PlayerConnection
 import com.personal.musicplayer.ui.theme.SurfaceElevated
+import com.personal.musicplayer.ui.util.AlbumSortOrder
 import com.personal.musicplayer.ui.util.MusicUtils
+import com.personal.musicplayer.ui.util.SongSortOrder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -44,6 +46,15 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
+    private val _songSortOrder = MutableStateFlow(SongSortOrder.TITLE_ASC)
+    val songSortOrder: StateFlow<SongSortOrder> = _songSortOrder.asStateFlow()
+
+    private val _albumSearchQuery = MutableStateFlow("")
+    val albumSearchQuery: StateFlow<String> = _albumSearchQuery.asStateFlow()
+
+    private val _albumSortOrder = MutableStateFlow(AlbumSortOrder.TITLE_ASC)
+    val albumSortOrder: StateFlow<AlbumSortOrder> = _albumSortOrder.asStateFlow()
+
     private val _dominantColor = MutableStateFlow(SurfaceElevated)
     val dominantColor: StateFlow<Color> = _dominantColor.asStateFlow()
 
@@ -55,8 +66,20 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     val favoriteIds: StateFlow<Set<Long>> = repository.favoriteIds
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
 
-    val filteredSongs: StateFlow<List<Song>> = combine(songs, searchQuery) { all, query ->
-        MusicUtils.filterSongs(all, query)
+    val filteredSongs: StateFlow<List<Song>> = combine(
+        songs,
+        searchQuery,
+        songSortOrder
+    ) { all, query, order ->
+        MusicUtils.sortSongs(MusicUtils.filterSongs(all, query), order)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val filteredAlbums: StateFlow<List<Album>> = combine(
+        albums,
+        albumSearchQuery,
+        albumSortOrder
+    ) { all, query, order ->
+        MusicUtils.sortAlbums(MusicUtils.filterAlbums(all, query), order)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val favoriteSongs: StateFlow<List<Song>> = combine(songs, favoriteIds) { all, favs ->
@@ -103,6 +126,18 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         _searchQuery.value = query
     }
 
+    fun updateSongSortOrder(order: SongSortOrder) {
+        _songSortOrder.value = order
+    }
+
+    fun updateAlbumSearchQuery(query: String) {
+        _albumSearchQuery.value = query
+    }
+
+    fun updateAlbumSortOrder(order: AlbumSortOrder) {
+        _albumSortOrder.value = order
+    }
+
     fun playSong(song: Song, queue: List<Song> = filteredSongs.value) {
         playerConnection.playSong(song, queue)
     }
@@ -110,6 +145,10 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     fun shuffleAndPlay(queue: List<Song> = songs.value) {
         playerConnection.shuffleAndPlay(queue)
     }
+
+    fun playNext(song: Song) = playerConnection.playNext(song)
+    fun addToQueue(song: Song) = playerConnection.addToQueue(song)
+    fun removeFromQueue(index: Int) = playerConnection.removeFromQueue(index)
 
     fun togglePlayPause() = playerConnection.togglePlayPause()
     fun seekTo(positionMs: Long) = playerConnection.seekTo(positionMs)

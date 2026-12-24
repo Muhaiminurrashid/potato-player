@@ -8,6 +8,7 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import com.personal.musicplayer.data.local.PlaybackPrefs
 import com.personal.musicplayer.data.model.Song
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -35,9 +36,11 @@ data class PlaybackState(
 class PlayerConnection(private val context: Context) {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val prefs = PlaybackPrefs(context)
     private var controller: MediaController? = null
     private var positionPollJob: Job? = null
     private var songLookup: Map<String, Song> = emptyMap()
+    private var hasRestoredSession = false
 
     private val _playbackState = MutableStateFlow(PlaybackState())
     val playbackState: StateFlow<PlaybackState> = _playbackState.asStateFlow()
@@ -45,6 +48,7 @@ class PlayerConnection(private val context: Context) {
     private val playerListener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
             syncFromPlayer(player)
+            persistState(player)
         }
     }
 
@@ -61,6 +65,7 @@ class PlayerConnection(private val context: Context) {
                 built.addListener(playerListener)
                 syncFromPlayer(built)
                 startPositionPolling()
+                maybeRestoreSession()
             }
         }
     }
@@ -68,16 +73,43 @@ class PlayerConnection(private val context: Context) {
     fun updateCatalog(songs: List<Song>) {
         songLookup = songs.associateBy { it.id.toString() }
         controller?.let { syncFromPlayer(it) }
+        maybeRestoreSession(songs)
+    }
+
+    private fun maybeRestoreSession(catalogSongs: List<Song> = songLookup.values.toList()) {
+        if (hasRestoredSession) return
+        val activeController = controller ?: return
+        if (activeController.mediaItemCount > 0 || catalogSongs.isEmpty()) {
+            if (activeController.mediaItemCount > 0) hasRestoredSession = true
+            return
+        }
+        val saved = prefs.loadSession() ?: run {
+            hasRestoredSession = true
+            return
+        }
+        val targetSong = catalogSongs.find { it.id == saved.songId } ?: run {
+            hasRestoredSession = true
+            return
+        }
+
+        hasRestoredSession = true
+        val startIndex = catalogSongs.indexOfFirst { it.id == targetSong.id }.coerceAtLeast(0)
+        val safePosition = saved.positionMs.coerceIn(0L, targetSong.durationMs.coerceAtLeast(0L))
+        activeController.shuffleModeEnabled = saved.shuffleEnabled
+        activeController.repeatMode = saved.repeatMode
+        activeController.setMediaItems(catalogSongs.map { it.toMediaItem() }, startIndex, safePosition)
+        activeController.prepare()
+        syncFromPlayer(activeController)
     }
 
     fun playSong(song: Song, queue: List<Song>) {
         val activeController = controller ?: return
+        hasRestoredSession = true
         val effectiveQueue = if (queue.isEmpty()) listOf(song) else queue
-        songLookup = (songLookup + effectiveQueue.associateBy { it.id.toString() })
+        songLookup = songLookup + effectiveQueue.associateBy { it.id.toString() }
         val startIndex = effectiveQueue.indexOfFirst { it.id == song.id }.coerceAtLeast(0)
 
-        val mediaItems = effectiveQueue.map { it.toMediaItem() }
-        activeController.setMediaItems(mediaItems, startIndex, 0L)
+        activeController.setMediaItems(effectiveQueue.map { it.toMediaItem() }, startIndex, 0L)
         activeController.prepare()
         activeController.play()
     }
@@ -85,7 +117,8 @@ class PlayerConnection(private val context: Context) {
     fun shuffleAndPlay(songs: List<Song>) {
         if (songs.isEmpty()) return
         val activeController = controller ?: return
-        songLookup = (songLookup + songs.associateBy { it.id.toString() })
+        hasRestoredSession = true
+        songLookup = songLookup + songs.associateBy { it.id.toString() }
         activeController.shuffleModeEnabled = true
         val randomStart = songs.indices.random()
         activeController.setMediaItems(songs.map { it.toMediaItem() }, randomStart, 0L)
@@ -93,10 +126,45 @@ class PlayerConnection(private val context: Context) {
         activeController.play()
     }
 
+    fun playNext(song: Song) {
+        val activeController = controller ?: return
+        songLookup = songLookup + (song.id.toString() to song)
+        if (activeController.mediaItemCount == 0) {
+            playSong(song, listOf(song))
+            return
+        }
+        val insertIndex = (activeController.currentMediaItemIndex + 1)
+            .coerceIn(0, activeController.mediaItemCount)
+        activeController.addMediaItem(insertIndex, song.toMediaItem())
+        syncFromPlayer(activeController)
+    }
+
+    fun addToQueue(song: Song) {
+        val activeController = controller ?: return
+        songLookup = songLookup + (song.id.toString() to song)
+        if (activeController.mediaItemCount == 0) {
+            playSong(song, listOf(song))
+            return
+        }
+        activeController.addMediaItem(song.toMediaItem())
+        syncFromPlayer(activeController)
+    }
+
+    fun removeFromQueue(index: Int) {
+        val activeController = controller ?: return
+        if (index !in 0 until activeController.mediaItemCount) return
+        if (index == activeController.currentMediaItemIndex && activeController.mediaItemCount == 1) {
+            return
+        }
+        activeController.removeMediaItem(index)
+        syncFromPlayer(activeController)
+    }
+
     fun togglePlayPause() {
         val activeController = controller ?: return
         if (activeController.isPlaying) {
             activeController.pause()
+            persistState(activeController)
         } else {
             activeController.play()
         }
@@ -104,8 +172,10 @@ class PlayerConnection(private val context: Context) {
 
     fun seekTo(positionMs: Long) {
         val activeController = controller ?: return
-        activeController.seekTo(positionMs.coerceAtLeast(0L))
-        _playbackState.value = _playbackState.value.copy(positionMs = positionMs.coerceAtLeast(0L))
+        val clamped = positionMs.coerceAtLeast(0L)
+        activeController.seekTo(clamped)
+        _playbackState.value = _playbackState.value.copy(positionMs = clamped)
+        persistState(activeController)
     }
 
     fun skipNext() {
@@ -130,6 +200,7 @@ class PlayerConnection(private val context: Context) {
         val activeController = controller ?: return
         activeController.shuffleModeEnabled = !activeController.shuffleModeEnabled
         syncFromPlayer(activeController)
+        persistState(activeController)
     }
 
     fun cycleRepeatMode() {
@@ -141,6 +212,7 @@ class PlayerConnection(private val context: Context) {
         }
         activeController.repeatMode = nextMode
         syncFromPlayer(activeController)
+        persistState(activeController)
     }
 
     fun skipToQueueIndex(index: Int) {
@@ -152,6 +224,7 @@ class PlayerConnection(private val context: Context) {
     }
 
     fun release() {
+        controller?.let { persistState(it) }
         positionPollJob?.cancel()
         controller?.removeListener(playerListener)
         controller?.release()
@@ -161,6 +234,7 @@ class PlayerConnection(private val context: Context) {
     private fun startPositionPolling() {
         positionPollJob?.cancel()
         positionPollJob = scope.launch {
+            var tick = 0
             while (isActive) {
                 val activeController = controller
                 if (activeController != null && activeController.isPlaying) {
@@ -168,10 +242,24 @@ class PlayerConnection(private val context: Context) {
                         positionMs = activeController.currentPosition.coerceAtLeast(0L),
                         durationMs = activeController.duration.coerceAtLeast(0L)
                     )
+                    tick++
+                    if (tick % 8 == 0) {
+                        persistState(activeController)
+                    }
                 }
                 delay(250L)
             }
         }
+    }
+
+    private fun persistState(player: Player) {
+        val songId = player.currentMediaItem?.mediaId?.toLongOrNull() ?: return
+        prefs.saveSession(
+            songId = songId,
+            positionMs = player.currentPosition.coerceAtLeast(0L),
+            shuffleEnabled = player.shuffleModeEnabled,
+            repeatMode = player.repeatMode
+        )
     }
 
     private fun syncFromPlayer(player: Player) {

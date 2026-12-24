@@ -18,6 +18,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Sort
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
@@ -26,12 +28,18 @@ import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
@@ -47,22 +55,28 @@ import com.personal.musicplayer.ui.theme.PrimaryAccent
 import com.personal.musicplayer.ui.theme.SurfaceElevated
 import com.personal.musicplayer.ui.theme.TextPrimary
 import com.personal.musicplayer.ui.theme.TextSecondary
+import com.personal.musicplayer.ui.util.SongSortOrder
 
 @Composable
 fun SongsScreen(
     songs: List<Song>,
     searchQuery: String,
+    sortOrder: SongSortOrder,
     currentSongId: Long?,
     favoriteIds: Set<Long>,
     isScanning: Boolean,
     onSearchQueryChange: (String) -> Unit,
+    onSortOrderChange: (SongSortOrder) -> Unit,
     onSongClick: (Song) -> Unit,
     onShuffleAll: () -> Unit,
     onPlayAll: () -> Unit,
     onRescan: () -> Unit,
     onToggleFavorite: (Long) -> Unit,
-    onAddToPlaylist: (Song) -> Unit
+    onAddToPlaylist: (Song) -> Unit,
+    onPlayNext: (Song) -> Unit,
+    onAddToQueue: (Song) -> Unit
 ) {
+    var sortMenuExpanded by remember { mutableStateOf(false) }
     Column(modifier = Modifier.fillMaxSize()) {
         // Compact 40dp Search Pill
         Surface(
@@ -165,11 +179,58 @@ fun SongsScreen(
 
             Spacer(modifier = Modifier.weight(1f))
 
-            Text(
-                text = "${songs.size} tracks",
-                fontSize = 12.sp,
-                color = TextSecondary
-            )
+            Box {
+                FilledTonalButton(
+                    onClick = { sortMenuExpanded = true },
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = SurfaceElevated,
+                        contentColor = TextSecondary
+                    ),
+                    shape = RoundedCornerShape(18.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                    modifier = Modifier.height(32.dp)
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Rounded.Sort,
+                        contentDescription = "Sort",
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(sortOrder.label, fontSize = 11.sp)
+                }
+
+                DropdownMenu(
+                    expanded = sortMenuExpanded,
+                    onDismissRequest = { sortMenuExpanded = false },
+                    containerColor = SurfaceElevated
+                ) {
+                    SongSortOrder.entries.forEach { order ->
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = order.label,
+                                    fontSize = 13.sp,
+                                    color = if (order == sortOrder) PrimaryAccent else TextPrimary
+                                )
+                            },
+                            trailingIcon = {
+                                if (order == sortOrder) {
+                                    Icon(
+                                        Icons.Rounded.Check,
+                                        contentDescription = null,
+                                        tint = PrimaryAccent,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            },
+                            onClick = {
+                                onSortOrderChange(order)
+                                sortMenuExpanded = false
+                            }
+                        )
+                    }
+                }
+            }
 
             IconButton(
                 onClick = onRescan,
@@ -222,7 +283,9 @@ fun SongsScreen(
                         isFavorite = song.id in favoriteIds,
                         onClick = { onSongClick(song) },
                         onToggleFavorite = { onToggleFavorite(song.id) },
-                        onAddToPlaylistClick = { onAddToPlaylist(song) }
+                        onAddToPlaylistClick = { onAddToPlaylist(song) },
+                        onPlayNext = { onPlayNext(song) },
+                        onAddToQueue = { onAddToQueue(song) }
                     )
                 }
             }
