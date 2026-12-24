@@ -13,18 +13,19 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -43,6 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil.ImageLoader
 import coil.compose.SubcomposeAsyncImage
 import com.personal.musicplayer.data.model.Playlist
@@ -94,7 +96,7 @@ fun AlbumArtwork(
     ) {
         if (request == null) {
             Icon(
-                imageVector = Icons.Default.MusicNote,
+                imageVector = Icons.Rounded.MusicNote,
                 contentDescription = null,
                 tint = TextSecondary,
                 modifier = Modifier.size(iconSize)
@@ -112,7 +114,7 @@ fun AlbumArtwork(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Default.MusicNote,
+                            imageVector = Icons.Rounded.MusicNote,
                             contentDescription = null,
                             tint = TextSecondary,
                             modifier = Modifier.size(iconSize)
@@ -141,39 +143,39 @@ fun SongRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 14.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(modifier = Modifier.size(50.dp)) {
+        Box(modifier = Modifier.size(44.dp)) {
             AlbumArtwork(
                 song = song,
                 modifier = Modifier.fillMaxSize(),
-                cornerRadius = 8.dp
+                cornerRadius = 6.dp
             )
             if (isCurrent) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(6.dp))
                         .background(Color.Black.copy(alpha = 0.55f)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Default.GraphicEq,
+                        imageVector = Icons.Rounded.GraphicEq,
                         contentDescription = "Playing",
                         tint = PrimaryAccent,
-                        modifier = Modifier.size(22.dp)
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             }
         }
 
-        Spacer(modifier = Modifier.width(14.dp))
+        Spacer(modifier = Modifier.width(12.dp))
 
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = song.title,
-                style = MaterialTheme.typography.bodyLarge,
+                fontSize = 14.sp,
                 fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
                 color = if (isCurrent) PrimaryAccent else TextPrimary,
                 maxLines = 1,
@@ -181,28 +183,35 @@ fun SongRow(
             )
             Text(
                 text = "${song.artist} • ${MusicUtils.formatDuration(song.durationMs)}",
-                style = MaterialTheme.typography.bodySmall,
+                fontSize = 12.sp,
                 color = TextSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
 
-        IconButton(onClick = onToggleFavorite) {
+        IconButton(
+            onClick = onToggleFavorite,
+            modifier = Modifier.size(34.dp)
+        ) {
             Icon(
-                imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                imageVector = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                 contentDescription = "Favorite",
                 tint = if (isFavorite) PrimaryAccent else TextSecondary,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(18.dp)
             )
         }
 
         Box {
-            IconButton(onClick = { menuExpanded = true }) {
+            IconButton(
+                onClick = { menuExpanded = true },
+                modifier = Modifier.size(34.dp)
+            ) {
                 Icon(
-                    imageVector = Icons.Default.MoreVert,
+                    imageVector = Icons.Rounded.MoreVert,
                     contentDescription = "More options",
-                    tint = TextSecondary
+                    tint = TextSecondary,
+                    modifier = Modifier.size(18.dp)
                 )
             }
             DropdownMenu(
@@ -211,9 +220,14 @@ fun SongRow(
                 containerColor = SurfaceElevated
             ) {
                 DropdownMenuItem(
-                    text = { Text("Add to playlist", color = TextPrimary) },
+                    text = { Text("Add to playlist", fontSize = 13.sp, color = TextPrimary) },
                     leadingIcon = {
-                        Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null, tint = TextPrimary)
+                        Icon(
+                            Icons.AutoMirrored.Rounded.PlaylistAdd,
+                            contentDescription = null,
+                            tint = TextPrimary,
+                            modifier = Modifier.size(18.dp)
+                        )
                     },
                     onClick = {
                         menuExpanded = false
@@ -222,7 +236,7 @@ fun SongRow(
                 )
                 if (extraMenuActionLabel != null && onExtraMenuAction != null) {
                     DropdownMenuItem(
-                        text = { Text(extraMenuActionLabel, color = TextPrimary) },
+                        text = { Text(extraMenuActionLabel, fontSize = 13.sp, color = TextPrimary) },
                         onClick = {
                             menuExpanded = false
                             onExtraMenuAction()
@@ -249,9 +263,9 @@ fun AddToPlaylistDialog(
         AlertDialog(
             onDismissRequest = { showCreate = false },
             containerColor = SurfaceElevated,
-            title = { Text("New Playlist", color = TextPrimary) },
+            title = { Text("New Playlist", fontSize = 17.sp, color = TextPrimary) },
             text = {
-                androidx.compose.material3.OutlinedTextField(
+                OutlinedTextField(
                     value = newName,
                     onValueChange = { newName = it },
                     placeholder = { Text("Playlist name") },
@@ -284,6 +298,7 @@ fun AddToPlaylistDialog(
             title = {
                 Text(
                     text = "Add \"${song.title}\" to playlist",
+                    fontSize = 16.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     color = TextPrimary
@@ -295,7 +310,7 @@ fun AddToPlaylistDialog(
                         Text(
                             text = "No playlists yet. Create one below.",
                             color = TextSecondary,
-                            style = MaterialTheme.typography.bodyMedium
+                            style = MaterialTheme.typography.bodySmall
                         )
                     } else {
                         playlists.forEach { playlist ->
@@ -306,19 +321,19 @@ fun AddToPlaylistDialog(
                                         onSelectPlaylist(playlist.id)
                                         onDismiss()
                                     }
-                                    .padding(vertical = 12.dp),
+                                    .padding(vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
                                     text = playlist.name,
                                     color = TextPrimary,
-                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontSize = 14.sp,
                                     modifier = Modifier.weight(1f)
                                 )
                                 Text(
                                     text = "${playlist.songs.size} songs",
                                     color = TextSecondary,
-                                    style = MaterialTheme.typography.bodySmall
+                                    fontSize = 12.sp
                                 )
                             }
                         }

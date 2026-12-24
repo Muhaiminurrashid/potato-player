@@ -17,29 +17,28 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Album
-import androidx.compose.material.icons.filled.LibraryMusic
-import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -50,11 +49,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -85,7 +84,6 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MusicPlayerApp(viewModel: MusicViewModel = viewModel()) {
     val context = LocalContext.current
@@ -148,22 +146,24 @@ private fun MusicPlayerApp(viewModel: MusicViewModel = viewModel()) {
         Scaffold(
             containerColor = BackgroundDark,
             topBar = {
-                TopAppBar(
-                    title = {
-                        Text(
-                            text = when (selectedTab) {
-                                0 -> "Pulse Offline"
-                                1 -> "Albums"
-                                else -> "Playlists"
-                            },
-                            fontWeight = FontWeight.Bold,
-                            color = TextPrimary
-                        )
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = BackgroundDark
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(BackgroundDark)
+                        .statusBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                ) {
+                    Text(
+                        text = when (selectedTab) {
+                            0 -> "Potato Music Player"
+                            1 -> "Albums"
+                            else -> "Playlists"
+                        },
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = TextPrimary
                     )
-                )
+                }
             },
             bottomBar = {
                 Column(modifier = Modifier.fillMaxWidth()) {
@@ -182,8 +182,14 @@ private fun MusicPlayerApp(viewModel: MusicViewModel = viewModel()) {
                         NavigationBarItem(
                             selected = selectedTab == 0,
                             onClick = { selectedTab = 0 },
-                            icon = { Icon(Icons.Default.LibraryMusic, contentDescription = "Songs") },
-                            label = { Text("Songs") },
+                            icon = {
+                                Icon(
+                                    Icons.Rounded.LibraryMusic,
+                                    contentDescription = "Songs",
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            },
+                            label = { Text("Songs", fontSize = 11.sp) },
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = PrimaryAccent,
                                 selectedTextColor = PrimaryAccent,
@@ -195,8 +201,14 @@ private fun MusicPlayerApp(viewModel: MusicViewModel = viewModel()) {
                         NavigationBarItem(
                             selected = selectedTab == 1,
                             onClick = { selectedTab = 1 },
-                            icon = { Icon(Icons.Default.Album, contentDescription = "Albums") },
-                            label = { Text("Albums") },
+                            icon = {
+                                Icon(
+                                    Icons.Rounded.Album,
+                                    contentDescription = "Albums",
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            },
+                            label = { Text("Albums", fontSize = 11.sp) },
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = PrimaryAccent,
                                 selectedTextColor = PrimaryAccent,
@@ -208,8 +220,14 @@ private fun MusicPlayerApp(viewModel: MusicViewModel = viewModel()) {
                         NavigationBarItem(
                             selected = selectedTab == 2,
                             onClick = { selectedTab = 2 },
-                            icon = { Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = "Playlists") },
-                            label = { Text("Playlists") },
+                            icon = {
+                                Icon(
+                                    Icons.AutoMirrored.Rounded.QueueMusic,
+                                    contentDescription = "Playlists",
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            },
+                            label = { Text("Playlists", fontSize = 11.sp) },
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = PrimaryAccent,
                                 selectedTextColor = PrimaryAccent,
@@ -322,39 +340,42 @@ private fun PermissionPrompt(onGrantClick: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(32.dp),
+            .padding(28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
         Icon(
-            imageVector = Icons.Default.MusicNote,
+            imageVector = Icons.Rounded.MusicNote,
             contentDescription = null,
             tint = PrimaryAccent,
-            modifier = Modifier.size(64.dp)
+            modifier = Modifier.size(56.dp)
         )
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(14.dp))
         Text(
             text = "Audio Access Needed",
-            style = MaterialTheme.typography.titleLarge,
+            fontSize = 18.sp,
             fontWeight = FontWeight.Bold,
             color = TextPrimary
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(6.dp))
         Text(
-            text = "Allow access to your device's audio files so Pulse Offline can scan and play your music.",
-            style = MaterialTheme.typography.bodyMedium,
+            text = "Allow access to your device's audio files so Potato Music Player can scan and play your music.",
+            fontSize = 13.sp,
             color = TextSecondary,
             textAlign = TextAlign.Center
         )
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(18.dp))
         Button(
             onClick = onGrantClick,
             colors = ButtonDefaults.buttonColors(
                 containerColor = PrimaryAccent,
                 contentColor = BackgroundDark
-            )
+            ),
+            shape = RoundedCornerShape(18.dp),
+            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 0.dp),
+            modifier = Modifier.height(36.dp)
         ) {
-            Text("Grant Permission", fontWeight = FontWeight.SemiBold)
+            Text("Grant Permission", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }
