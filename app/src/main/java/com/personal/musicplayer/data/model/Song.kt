@@ -1,7 +1,9 @@
 package com.personal.musicplayer.data.model
 
 import android.net.Uri
+import androidx.compose.runtime.Immutable
 
+@Immutable
 data class Song(
     val id: Long,
     val title: String,
@@ -15,6 +17,7 @@ data class Song(
     val mimeType: String
 )
 
+@Immutable
 data class Album(
     val id: Long,
     val title: String,
@@ -23,6 +26,7 @@ data class Album(
     val songs: List<Song>
 )
 
+@Immutable
 data class Playlist(
     val id: Long,
     val name: String,

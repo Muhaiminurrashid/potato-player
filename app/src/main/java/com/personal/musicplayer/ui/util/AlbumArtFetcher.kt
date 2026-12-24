@@ -13,7 +13,13 @@ import coil.fetch.DrawableResult
 import coil.fetch.FetchResult
 import coil.fetch.Fetcher
 import coil.key.Keyer
+import coil.memory.MemoryCache
 import coil.request.Options
+import coil.size.pxOrElse
+import java.io.File
+import java.io.FileOutputStream
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import androidx.core.graphics.drawable.toDrawable
 import com.personal.musicplayer.data.model.Album
 import com.personal.musicplayer.data.model.Song
@@ -58,11 +64,40 @@ class AudioArtworkFetcher(
     }
 
     private fun loadBitmap(): Bitmap? {
+        val targetWidth = options.size.width.pxOrElse { 512 }.coerceIn(96, 512)
+        val targetHeight = options.size.height.pxOrElse { 512 }.coerceIn(96, 512)
+        val isSmallThumb = targetWidth <= 192 && targetHeight <= 192
+        val cacheFile = if (isSmallThumb) {
+            val dir = File(context.cacheDir, "art_thumbs").apply { mkdirs() }
+            val keyName = "${data.contentUri.lastPathSegment ?: data.contentUri.hashCode()}.jpg"
+            File(dir, keyName)
+        } else {
+            null
+        }
+
+        if (cacheFile != null && cacheFile.exists()) {
+            runCatching {
+                BitmapFactory.decodeFile(cacheFile.absolutePath)?.let { return it }
+            }
+        }
+
+        val loaded = loadRawBitmap(targetWidth, targetHeight)
+        if (loaded != null && cacheFile != null && !cacheFile.exists()) {
+            runCatching {
+                FileOutputStream(cacheFile).use { out ->
+                    loaded.compress(Bitmap.CompressFormat.JPEG, 82, out)
+                }
+            }
+        }
+        return loaded
+    }
+
+    private fun loadRawBitmap(targetWidth: Int, targetHeight: Int): Bitmap? {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             runCatching {
                 return context.contentResolver.loadThumbnail(
                     data.contentUri,
-                    Size(512, 512),
+                    Size(targetWidth, targetHeight),
                     null
                 )
             }
@@ -74,7 +109,7 @@ class AudioArtworkFetcher(
                 retriever.setDataSource(context, data.contentUri)
                 val embedded = retriever.embeddedPicture
                 if (embedded != null) {
-                    return BitmapFactory.decodeByteArray(embedded, 0, embedded.size)
+                    return decodeSampledBitmap(embedded, targetWidth, targetHeight)
                 }
             } finally {
                 retriever.release()
@@ -90,12 +125,53 @@ class AudioArtworkFetcher(
         return null
     }
 
+    private fun decodeSampledBitmap(bytes: ByteArray, reqWidth: Int, reqHeight: Int): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        var inSampleSize = 1
+        if (bounds.outHeight > reqHeight || bounds.outWidth > reqWidth) {
+            val halfHeight = bounds.outHeight / 2
+            val halfWidth = bounds.outWidth / 2
+            while (halfHeight / inSampleSize >= reqHeight && halfWidth / inSampleSize >= reqWidth) {
+                inSampleSize *= 2
+            }
+        }
+        val decodeOpts = BitmapFactory.Options().apply { this.inSampleSize = inSampleSize }
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, decodeOpts)
+    }
+
     class Factory(private val context: Context) : Fetcher.Factory<AudioArtworkRequest> {
         override fun create(
             data: AudioArtworkRequest,
             options: Options,
             imageLoader: ImageLoader
         ): Fetcher = AudioArtworkFetcher(context.applicationContext, data, options)
+    }
+}
+
+object AudioImageLoaderProvider {
+    @Volatile
+    private var instance: ImageLoader? = null
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun get(context: Context): ImageLoader {
+        return instance ?: synchronized(this) {
+            instance ?: ImageLoader.Builder(context.applicationContext)
+                .components {
+                    add(AudioArtworkKeyer())
+                    add(AudioArtworkFetcher.Factory(context.applicationContext))
+                }
+                .dispatcher(Dispatchers.IO.limitedParallelism(4))
+                .bitmapConfig(Bitmap.Config.RGB_565)
+                .memoryCache {
+                    MemoryCache.Builder(context.applicationContext)
+                        .maxSizePercent(0.25)
+                        .build()
+                }
+                .crossfade(false)
+                .build()
+                .also { instance = it }
+        }
     }
 }
 

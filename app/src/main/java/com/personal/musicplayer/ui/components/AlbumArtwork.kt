@@ -48,30 +48,21 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.ImageLoader
-import coil.compose.SubcomposeAsyncImage
+import coil.compose.AsyncImage
 import com.personal.musicplayer.data.model.Playlist
 import com.personal.musicplayer.data.model.Song
 import com.personal.musicplayer.ui.theme.PrimaryAccent
 import com.personal.musicplayer.ui.theme.SurfaceElevated
 import com.personal.musicplayer.ui.theme.TextPrimary
 import com.personal.musicplayer.ui.theme.TextSecondary
-import com.personal.musicplayer.ui.util.AudioArtworkFetcher
-import com.personal.musicplayer.ui.util.AudioArtworkKeyer
 import com.personal.musicplayer.ui.util.AudioArtworkRequest
+import com.personal.musicplayer.ui.util.AudioImageLoaderProvider
 import com.personal.musicplayer.ui.util.MusicUtils
 
 @Composable
 fun rememberAudioImageLoader(): ImageLoader {
     val context = LocalContext.current.applicationContext
-    return remember(context) {
-        ImageLoader.Builder(context)
-            .components {
-                add(AudioArtworkKeyer())
-                add(AudioArtworkFetcher.Factory(context))
-            }
-            .crossfade(true)
-            .build()
-    }
+    return remember(context) { AudioImageLoaderProvider.get(context) }
 }
 
 @Composable
@@ -96,33 +87,19 @@ fun AlbumArtwork(
             ),
         contentAlignment = Alignment.Center
     ) {
-        if (request == null) {
-            Icon(
-                imageVector = Icons.Rounded.MusicNote,
-                contentDescription = null,
-                tint = TextSecondary,
-                modifier = Modifier.size(iconSize)
-            )
-        } else {
-            SubcomposeAsyncImage(
+        Icon(
+            imageVector = Icons.Rounded.MusicNote,
+            contentDescription = null,
+            tint = TextSecondary,
+            modifier = Modifier.size(iconSize)
+        )
+        if (request != null) {
+            AsyncImage(
                 model = request,
                 imageLoader = imageLoader,
                 contentDescription = song?.title,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-                error = {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.MusicNote,
-                            contentDescription = null,
-                            tint = TextSecondary,
-                            modifier = Modifier.size(iconSize)
-                        )
-                    }
-                }
+                modifier = Modifier.fillMaxSize()
             )
         }
     }
@@ -218,68 +195,70 @@ fun SongRow(
                     modifier = Modifier.size(18.dp)
                 )
             }
-            DropdownMenu(
-                expanded = menuExpanded,
-                onDismissRequest = { menuExpanded = false },
-                containerColor = SurfaceElevated
-            ) {
-                if (onPlayNext != null) {
-                    DropdownMenuItem(
-                        text = { Text("Play next", fontSize = 13.sp, color = TextPrimary) },
-                        leadingIcon = {
-                            Icon(
-                                Icons.AutoMirrored.Rounded.PlaylistPlay,
-                                contentDescription = null,
-                                tint = TextPrimary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        },
-                        onClick = {
-                            menuExpanded = false
-                            onPlayNext()
-                        }
-                    )
-                }
-                if (onAddToQueue != null) {
-                    DropdownMenuItem(
-                        text = { Text("Add to queue", fontSize = 13.sp, color = TextPrimary) },
-                        leadingIcon = {
-                            Icon(
-                                Icons.Rounded.AddToQueue,
-                                contentDescription = null,
-                                tint = TextPrimary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        },
-                        onClick = {
-                            menuExpanded = false
-                            onAddToQueue()
-                        }
-                    )
-                }
-                DropdownMenuItem(
-                    text = { Text("Add to playlist", fontSize = 13.sp, color = TextPrimary) },
-                    leadingIcon = {
-                        Icon(
-                            Icons.AutoMirrored.Rounded.PlaylistAdd,
-                            contentDescription = null,
-                            tint = TextPrimary,
-                            modifier = Modifier.size(18.dp)
+            if (menuExpanded) {
+                DropdownMenu(
+                    expanded = true,
+                    onDismissRequest = { menuExpanded = false },
+                    containerColor = SurfaceElevated
+                ) {
+                    if (onPlayNext != null) {
+                        DropdownMenuItem(
+                            text = { Text("Play next", fontSize = 13.sp, color = TextPrimary) },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.AutoMirrored.Rounded.PlaylistPlay,
+                                    contentDescription = null,
+                                    tint = TextPrimary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            onClick = {
+                                menuExpanded = false
+                                onPlayNext()
+                            }
                         )
-                    },
-                    onClick = {
-                        menuExpanded = false
-                        onAddToPlaylistClick()
                     }
-                )
-                if (extraMenuActionLabel != null && onExtraMenuAction != null) {
+                    if (onAddToQueue != null) {
+                        DropdownMenuItem(
+                            text = { Text("Add to queue", fontSize = 13.sp, color = TextPrimary) },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Rounded.AddToQueue,
+                                    contentDescription = null,
+                                    tint = TextPrimary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            onClick = {
+                                menuExpanded = false
+                                onAddToQueue()
+                            }
+                        )
+                    }
                     DropdownMenuItem(
-                        text = { Text(extraMenuActionLabel, fontSize = 13.sp, color = TextPrimary) },
+                        text = { Text("Add to playlist", fontSize = 13.sp, color = TextPrimary) },
+                        leadingIcon = {
+                            Icon(
+                                Icons.AutoMirrored.Rounded.PlaylistAdd,
+                                contentDescription = null,
+                                tint = TextPrimary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
                         onClick = {
                             menuExpanded = false
-                            onExtraMenuAction()
+                            onAddToPlaylistClick()
                         }
                     )
+                    if (extraMenuActionLabel != null && onExtraMenuAction != null) {
+                        DropdownMenuItem(
+                            text = { Text(extraMenuActionLabel, fontSize = 13.sp, color = TextPrimary) },
+                            onClick = {
+                                menuExpanded = false
+                                onExtraMenuAction()
+                            }
+                        )
+                    }
                 }
             }
         }

@@ -3,6 +3,7 @@ package com.personal.musicplayer.playback
 import android.content.ComponentName
 import android.content.Context
 import android.os.Bundle
+import androidx.compose.runtime.Immutable
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
@@ -22,6 +23,7 @@ import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
+@Immutable
 data class PlaybackState(
     val currentSong: Song? = null,
     val isPlaying: Boolean = false,
@@ -168,6 +170,21 @@ class PlayerConnection(private val context: Context) {
         } else {
             activeController.play()
         }
+    }
+
+    fun pause() {
+        val activeController = controller ?: return
+        if (activeController.isPlaying) {
+            activeController.pause()
+            persistState(activeController)
+        }
+    }
+
+    fun dismissPlayback() {
+        val activeController = controller ?: return
+        activeController.pause()
+        activeController.clearMediaItems()
+        _playbackState.value = PlaybackState()
     }
 
     fun seekTo(positionMs: Long) {

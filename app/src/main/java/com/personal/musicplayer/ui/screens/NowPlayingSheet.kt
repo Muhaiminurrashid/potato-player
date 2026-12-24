@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
@@ -42,6 +43,8 @@ import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -75,6 +78,7 @@ import kotlin.math.roundToInt
 import androidx.media3.common.Player
 import com.personal.musicplayer.data.model.Song
 import com.personal.musicplayer.playback.PlaybackState
+import com.personal.musicplayer.ui.SleepTimerState
 import com.personal.musicplayer.ui.components.AlbumArtwork
 import com.personal.musicplayer.ui.theme.PrimaryAccent
 import com.personal.musicplayer.ui.theme.SurfaceElevated
@@ -90,6 +94,7 @@ fun NowPlayingSheet(
     playbackState: PlaybackState,
     dominantColor: Color,
     favoriteIds: Set<Long>,
+    sleepTimer: SleepTimerState,
     onCollapse: () -> Unit,
     onTogglePlayPause: () -> Unit,
     onSeekTo: (Long) -> Unit,
@@ -100,11 +105,15 @@ fun NowPlayingSheet(
     onToggleFavorite: (Long) -> Unit,
     onAddToPlaylist: (Song) -> Unit,
     onSelectQueueIndex: (Int) -> Unit,
-    onRemoveFromQueue: (Int) -> Unit
+    onRemoveFromQueue: (Int) -> Unit,
+    onSetSleepTimerMinutes: (Int) -> Unit,
+    onSetSleepAtEndOfTrack: () -> Unit,
+    onCancelSleepTimer: () -> Unit
 ) {
     val song = playbackState.currentSong ?: return
     val isFavorite = song.id in favoriteIds
     var showQueueSheet by remember { mutableStateOf(false) }
+    var showSleepMenu by remember { mutableStateOf(false) }
 
     var isSeeking by remember { mutableStateOf(false) }
     var seekSliderValue by remember { mutableFloatStateOf(0f) }
@@ -210,12 +219,69 @@ fun NowPlayingSheet(
                         )
                     }
 
-                    IconButton(onClick = { showQueueSheet = true }) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.QueueMusic,
-                            contentDescription = "Queue",
-                            tint = TextPrimary
-                        )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box {
+                            IconButton(
+                                onClick = { showSleepMenu = true },
+                                modifier = Modifier.size(38.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Bedtime,
+                                    contentDescription = "Sleep timer",
+                                    tint = if (sleepTimer.isActive) PrimaryAccent else TextPrimary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = showSleepMenu,
+                                onDismissRequest = { showSleepMenu = false },
+                                containerColor = SurfaceElevated
+                            ) {
+                                if (sleepTimer.isActive) {
+                                    val label = if (sleepTimer.endOfTrack) {
+                                        "Active: End of track (Tap to cancel)"
+                                    } else {
+                                        val mins = ((sleepTimer.remainingMs + 59_999L) / 60_000L).coerceAtLeast(1L)
+                                        "Active: ${mins}m left (Cancel)"
+                                    }
+                                    DropdownMenuItem(
+                                        text = { Text(label, fontSize = 13.sp, color = PrimaryAccent) },
+                                        onClick = {
+                                            onCancelSleepTimer()
+                                            showSleepMenu = false
+                                        }
+                                    )
+                                }
+                                listOf(15, 30, 45, 60).forEach { mins ->
+                                    DropdownMenuItem(
+                                        text = { Text("$mins minutes", fontSize = 13.sp, color = TextPrimary) },
+                                        onClick = {
+                                            onSetSleepTimerMinutes(mins)
+                                            showSleepMenu = false
+                                        }
+                                    )
+                                }
+                                DropdownMenuItem(
+                                    text = { Text("End of track", fontSize = 13.sp, color = TextPrimary) },
+                                    onClick = {
+                                        onSetSleepAtEndOfTrack()
+                                        showSleepMenu = false
+                                    }
+                                )
+                            }
+                        }
+
+                        IconButton(
+                            onClick = { showQueueSheet = true },
+                            modifier = Modifier.size(38.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.QueueMusic,
+                                contentDescription = "Queue",
+                                tint = TextPrimary,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
                     }
                 }
 

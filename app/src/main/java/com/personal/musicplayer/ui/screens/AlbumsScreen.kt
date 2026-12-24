@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -40,10 +41,13 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
@@ -228,14 +232,30 @@ fun AlbumsScreen(
                     )
                 }
             } else {
+                val gridState = rememberLazyGridState()
+                var visibleCount by remember(albums, searchQuery, sortOrder) { mutableIntStateOf(24) }
+                val pagedAlbums = remember(albums, visibleCount) {
+                    albums.take(visibleCount)
+                }
+
+                LaunchedEffect(gridState, albums.size) {
+                    snapshotFlow { gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
+                        .collect { lastVisible ->
+                            if (lastVisible >= visibleCount - 6 && visibleCount < albums.size) {
+                                visibleCount = (visibleCount + 24).coerceAtMost(albums.size)
+                            }
+                        }
+                }
+
                 LazyVerticalGrid(
+                    state = gridState,
                     columns = GridCells.Fixed(2),
                     contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 140.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
-                    items(albums, key = { it.id }) { album ->
+                    items(pagedAlbums, key = { it.id }) { album ->
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()

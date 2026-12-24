@@ -231,10 +231,9 @@ fun PlaylistsScreen(
                             modifier = Modifier.padding(10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            AlbumArtwork(
-                                song = playlist.songs.firstOrNull(),
-                                modifier = Modifier.size(48.dp),
-                                cornerRadius = 8.dp
+                            PlaylistCoverArt(
+                                songs = playlist.songs,
+                                modifier = Modifier.size(48.dp)
                             )
                             Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
@@ -468,6 +467,56 @@ private fun PlaylistDetailView(
                     Text("Cancel", color = TextSecondary)
                 }
             }
+        )
+    }
+}
+
+@Composable
+private fun PlaylistCoverArt(
+    songs: List<Song>,
+    modifier: Modifier = Modifier
+) {
+    val distinctAlbumSongs = remember(songs) {
+        songs.distinctBy { it.albumId }.take(4).ifEmpty { songs.take(4) }
+    }
+    if (distinctAlbumSongs.size >= 4) {
+        Column(
+            modifier = modifier.clip(RoundedCornerShape(8.dp))
+        ) {
+            Row(modifier = Modifier.weight(1f)) {
+                AlbumArtwork(
+                    song = distinctAlbumSongs[0],
+                    cornerRadius = 0.dp,
+                    iconSize = 12.dp,
+                    modifier = Modifier.weight(1f).fillMaxSize()
+                )
+                AlbumArtwork(
+                    song = distinctAlbumSongs[1],
+                    cornerRadius = 0.dp,
+                    iconSize = 12.dp,
+                    modifier = Modifier.weight(1f).fillMaxSize()
+                )
+            }
+            Row(modifier = Modifier.weight(1f)) {
+                AlbumArtwork(
+                    song = distinctAlbumSongs[2],
+                    cornerRadius = 0.dp,
+                    iconSize = 12.dp,
+                    modifier = Modifier.weight(1f).fillMaxSize()
+                )
+                AlbumArtwork(
+                    song = distinctAlbumSongs[3],
+                    cornerRadius = 0.dp,
+                    iconSize = 12.dp,
+                    modifier = Modifier.weight(1f).fillMaxSize()
+                )
+            }
+        }
+    } else {
+        AlbumArtwork(
+            song = songs.firstOrNull(),
+            modifier = modifier,
+            cornerRadius = 8.dp
         )
     }
 }

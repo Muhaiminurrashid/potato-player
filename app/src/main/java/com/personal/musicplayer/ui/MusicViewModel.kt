@@ -22,14 +22,26 @@ import com.personal.musicplayer.ui.util.AlbumSortOrder
 import com.personal.musicplayer.ui.util.MusicUtils
 import com.personal.musicplayer.ui.util.SongSortOrder
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+data class SleepTimerState(
+    val remainingMs: Long = 0L,
+    val endOfTrack: Boolean = false
+) {
+    val isActive: Boolean get() = remainingMs > 0L || endOfTrack
+}
 
 class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -57,6 +69,11 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _dominantColor = MutableStateFlow(SurfaceElevated)
     val dominantColor: StateFlow<Color> = _dominantColor.asStateFlow()
+
+    private val _sleepTimer = MutableStateFlow(SleepTimerState())
+    val sleepTimer: StateFlow<SleepTimerState> = _sleepTimer.asStateFlow()
+
+    private var sleepTimerJob: Job? = null
 
     val songs: StateFlow<List<Song>> = repository.songs
     val albums: StateFlow<List<Album>> = repository.albums
@@ -88,6 +105,11 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
     val playbackState: StateFlow<PlaybackState> = playerConnection.playbackState
 
+    val currentSongId: StateFlow<Long?> = playbackState
+        .map { it.currentSong?.id }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
     init {
         playerConnection.connect()
         viewModelScope.launch {
@@ -95,6 +117,10 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             playbackState.collect { state ->
                 val current = state.currentSong
                 if (current != null && current.id != lastSongId) {
+                    if (lastSongId != null && _sleepTimer.value.endOfTrack) {
+                        playerConnection.pause()
+                        cancelSleepTimer()
+                    }
                     lastSongId = current.id
                     extractDominantColor(current)
                 }
@@ -106,6 +132,9 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         _hasPermission.value = granted
         if (granted) {
             rescanLibrary()
+            repository.startObservingMediaStore(viewModelScope) {
+                rescanLibrary()
+            }
         }
     }
 
@@ -151,7 +180,43 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     fun removeFromQueue(index: Int) = playerConnection.removeFromQueue(index)
 
     fun togglePlayPause() = playerConnection.togglePlayPause()
+    fun dismissPlayback() {
+        cancelSleepTimer()
+        playerConnection.dismissPlayback()
+    }
     fun seekTo(positionMs: Long) = playerConnection.seekTo(positionMs)
+
+    fun setSleepTimerMinutes(minutes: Int) {
+        sleepTimerJob?.cancel()
+        if (minutes <= 0) {
+            _sleepTimer.value = SleepTimerState()
+            return
+        }
+        val totalMs = minutes * 60_000L
+        _sleepTimer.value = SleepTimerState(remainingMs = totalMs, endOfTrack = false)
+        sleepTimerJob = viewModelScope.launch {
+            var remaining = totalMs
+            while (isActive && remaining > 0L) {
+                delay(1000L)
+                remaining = (remaining - 1000L).coerceAtLeast(0L)
+                _sleepTimer.value = SleepTimerState(remainingMs = remaining, endOfTrack = false)
+            }
+            if (isActive) {
+                playerConnection.pause()
+                _sleepTimer.value = SleepTimerState()
+            }
+        }
+    }
+
+    fun setSleepAtEndOfTrack() {
+        sleepTimerJob?.cancel()
+        _sleepTimer.value = SleepTimerState(remainingMs = 0L, endOfTrack = true)
+    }
+
+    fun cancelSleepTimer() {
+        sleepTimerJob?.cancel()
+        _sleepTimer.value = SleepTimerState()
+    }
     fun skipNext() = playerConnection.skipNext()
     fun skipPrevious() = playerConnection.skipPrevious()
     fun toggleShuffle() = playerConnection.toggleShuffle()
@@ -236,6 +301,8 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     override fun onCleared() {
+        sleepTimerJob?.cancel()
+        repository.stopObservingMediaStore()
         playerConnection.release()
         super.onCleared()
     }
