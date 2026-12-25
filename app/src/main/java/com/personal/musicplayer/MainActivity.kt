@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,14 +27,18 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -70,6 +75,7 @@ import com.personal.musicplayer.ui.theme.BackgroundDark
 import com.personal.musicplayer.ui.theme.OfflineMusicPlayerTheme
 import com.personal.musicplayer.ui.theme.PrimaryAccent
 import com.personal.musicplayer.ui.theme.SurfaceDark
+import com.personal.musicplayer.ui.theme.SurfaceElevated
 import com.personal.musicplayer.ui.theme.TextPrimary
 import com.personal.musicplayer.ui.theme.TextSecondary
 
@@ -151,12 +157,14 @@ private fun MusicPlayerApp(viewModel: MusicViewModel = viewModel()) {
         Scaffold(
             containerColor = BackgroundDark,
             topBar = {
-                Box(
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(BackgroundDark)
                         .statusBarsPadding()
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
                         text = when (selectedTab) {
@@ -168,6 +176,48 @@ private fun MusicPlayerApp(viewModel: MusicViewModel = viewModel()) {
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary
                     )
+
+                    if (hasPermission) {
+                        FilledTonalButton(
+                            onClick = {
+                                viewModel.rescanLibrary { count ->
+                                    Toast.makeText(
+                                        context,
+                                        "Scanned $count tracks",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            },
+                            enabled = !isScanning,
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = SurfaceElevated,
+                                contentColor = PrimaryAccent
+                            ),
+                            shape = RoundedCornerShape(18.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                            modifier = Modifier.height(30.dp)
+                        ) {
+                            if (isScanning) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(14.dp),
+                                    strokeWidth = 2.dp,
+                                    color = PrimaryAccent
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Rounded.Sync,
+                                    contentDescription = "Scan music",
+                                    modifier = Modifier.size(15.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text(
+                                text = if (isScanning) "Scanning..." else "Scan",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
                 }
             },
             bottomBar = {
@@ -272,7 +322,6 @@ private fun MusicPlayerApp(viewModel: MusicViewModel = viewModel()) {
                             onPlayAll = {
                                 filteredSongs.firstOrNull()?.let { viewModel.playSong(it, filteredSongs) }
                             },
-                            onRescan = viewModel::rescanLibrary,
                             onToggleFavorite = viewModel::toggleFavorite,
                             onAddToPlaylist = { song -> songPendingPlaylist = song },
                             onPlayNext = { song ->

@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
@@ -23,12 +22,10 @@ import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
@@ -37,13 +34,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
@@ -53,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.personal.musicplayer.data.model.Song
 import com.personal.musicplayer.ui.components.SongRow
+import com.personal.musicplayer.ui.components.rememberAudioImageLoader
 import com.personal.musicplayer.ui.theme.BackgroundDark
 import com.personal.musicplayer.ui.theme.DividerSubtle
 import com.personal.musicplayer.ui.theme.PrimaryAccent
@@ -74,13 +69,13 @@ fun SongsScreen(
     onSongClick: (Song) -> Unit,
     onShuffleAll: () -> Unit,
     onPlayAll: () -> Unit,
-    onRescan: () -> Unit,
     onToggleFavorite: (Long) -> Unit,
     onAddToPlaylist: (Song) -> Unit,
     onPlayNext: (Song) -> Unit,
     onAddToQueue: (Song) -> Unit
 ) {
     var sortMenuExpanded by remember { mutableStateOf(false) }
+    val imageLoader = rememberAudioImageLoader()
     Column(modifier = Modifier.fillMaxSize()) {
         // Compact 40dp Search Pill
         Surface(
@@ -236,26 +231,11 @@ fun SongsScreen(
                 }
             }
 
-            IconButton(
-                onClick = onRescan,
-                enabled = !isScanning,
-                modifier = Modifier.size(32.dp)
-            ) {
-                if (isScanning) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
-                        strokeWidth = 2.dp,
-                        color = PrimaryAccent
-                    )
-                } else {
-                    Icon(
-                        imageVector = Icons.Rounded.Refresh,
-                        contentDescription = "Rescan device",
-                        tint = TextSecondary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
+            Text(
+                text = "${songs.size} tracks",
+                fontSize = 11.sp,
+                color = TextSecondary
+            )
         }
 
         if (songs.isEmpty()) {
@@ -269,35 +249,19 @@ fun SongsScreen(
                     } else if (isScanning) {
                         "Scanning device audio..."
                     } else {
-                        "No audio files found on device"
+                        "No audio files found. Tap Scan above."
                     },
                     fontSize = 13.sp,
                     color = TextSecondary
                 )
             }
         } else {
-            val listState = rememberLazyListState()
-            var visibleCount by remember(songs, searchQuery, sortOrder) { mutableIntStateOf(30) }
-            val pagedSongs = remember(songs, visibleCount) {
-                songs.take(visibleCount)
-            }
-
-            LaunchedEffect(listState, songs.size) {
-                snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
-                    .collect { lastVisible ->
-                        if (lastVisible >= visibleCount - 8 && visibleCount < songs.size) {
-                            visibleCount = (visibleCount + 30).coerceAtMost(songs.size)
-                        }
-                    }
-            }
-
             LazyColumn(
-                state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = 140.dp)
             ) {
                 items(
-                    items = pagedSongs,
+                    items = songs,
                     key = { it.id },
                     contentType = { "song" }
                 ) { song ->
@@ -309,7 +273,8 @@ fun SongsScreen(
                         onToggleFavorite = { onToggleFavorite(song.id) },
                         onAddToPlaylistClick = { onAddToPlaylist(song) },
                         onPlayNext = { onPlayNext(song) },
-                        onAddToQueue = { onAddToQueue(song) }
+                        onAddToQueue = { onAddToQueue(song) },
+                        imageLoader = imageLoader
                     )
                 }
             }

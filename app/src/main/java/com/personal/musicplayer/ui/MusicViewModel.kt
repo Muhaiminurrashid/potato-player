@@ -131,20 +131,29 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     fun onPermissionResult(granted: Boolean) {
         _hasPermission.value = granted
         if (granted) {
-            rescanLibrary()
-            repository.startObservingMediaStore(viewModelScope) {
+            loadLibraryOnLaunch()
+        }
+    }
+
+    private fun loadLibraryOnLaunch() {
+        viewModelScope.launch {
+            val cached = repository.loadCachedSongs()
+            if (cached.isNotEmpty()) {
+                playerConnection.updateCatalog(cached)
+            } else {
                 rescanLibrary()
             }
         }
     }
 
-    fun rescanLibrary() {
+    fun rescanLibrary(onComplete: ((Int) -> Unit)? = null) {
         if (_isScanning.value) return
         viewModelScope.launch {
             _isScanning.value = true
             try {
                 val scanned = repository.scanDeviceMusic()
                 playerConnection.updateCatalog(scanned)
+                onComplete?.invoke(scanned.size)
             } finally {
                 _isScanning.value = false
             }

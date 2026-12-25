@@ -38,3 +38,18 @@ data class FavoriteSongEntity(
     val songId: Long,
     val addedAt: Long = System.currentTimeMillis()
 )
+
+@Entity(tableName = "songs")
+data class SongEntity(
+    @PrimaryKey
+    val id: Long,
+    val title: String,
+    val artist: String,
+    val album: String,
+    val albumId: Long,
+    val durationMs: Long,
+    val contentUri: String,
+    val artworkUri: String,
+    val dateAdded: Long,
+    val mimeType: String
+)

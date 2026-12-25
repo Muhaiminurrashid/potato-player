@@ -39,12 +39,17 @@ enum class AlbumSortOrder(val label: String) {
 
 data class AudioArtworkRequest(
     val contentUri: Uri,
-    val artworkUri: Uri
+    val artworkUri: Uri,
+    val albumId: Long = 0L
 )
 
 class AudioArtworkKeyer : Keyer<AudioArtworkRequest> {
     override fun key(data: AudioArtworkRequest, options: Options): String {
-        return "${data.contentUri}_${data.artworkUri}"
+        return if (data.albumId > 0L) {
+            "album_${data.albumId}"
+        } else {
+            "song_${data.contentUri}"
+        }
     }
 }
 
@@ -69,7 +74,11 @@ class AudioArtworkFetcher(
         val isSmallThumb = targetWidth <= 192 && targetHeight <= 192
         val cacheFile = if (isSmallThumb) {
             val dir = File(context.cacheDir, "art_thumbs").apply { mkdirs() }
-            val keyName = "${data.contentUri.lastPathSegment ?: data.contentUri.hashCode()}.jpg"
+            val keyName = if (data.albumId > 0L) {
+                "album_${data.albumId}.jpg"
+            } else {
+                "song_${data.contentUri.lastPathSegment ?: data.contentUri.hashCode()}.jpg"
+            }
             File(dir, keyName)
         } else {
             null
@@ -93,6 +102,15 @@ class AudioArtworkFetcher(
     }
 
     private fun loadRawBitmap(targetWidth: Int, targetHeight: Int): Bitmap? {
+        runCatching {
+            context.contentResolver.openInputStream(data.artworkUri)?.use { stream ->
+                val bytes = stream.readBytes()
+                if (bytes.isNotEmpty()) {
+                    return decodeSampledBitmap(bytes, targetWidth, targetHeight)
+                }
+            }
+        }
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             runCatching {
                 return context.contentResolver.loadThumbnail(
@@ -113,12 +131,6 @@ class AudioArtworkFetcher(
                 }
             } finally {
                 retriever.release()
-            }
-        }
-
-        runCatching {
-            context.contentResolver.openInputStream(data.artworkUri)?.use { stream ->
-                return BitmapFactory.decodeStream(stream)
             }
         }
 
