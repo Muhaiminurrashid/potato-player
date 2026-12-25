@@ -12,6 +12,7 @@ import com.personal.musicplayer.data.local.FavoriteSongEntity
 import com.personal.musicplayer.data.local.PlaylistDao
 import com.personal.musicplayer.data.local.PlaylistEntity
 import com.personal.musicplayer.data.local.PlaylistSongCrossRef
+import com.personal.musicplayer.data.local.SongEntity
 import com.personal.musicplayer.data.model.Album
 import com.personal.musicplayer.data.model.Playlist
 import com.personal.musicplayer.data.model.Song
@@ -103,6 +104,27 @@ class MusicRepository(
         }
     }
 
+    suspend fun loadCachedSongs(): List<Song> = withContext(Dispatchers.IO) {
+        val cached = playlistDao.getCachedSongs().map { entity ->
+            Song(
+                id = entity.id,
+                title = entity.title,
+                artist = entity.artist,
+                album = entity.album,
+                albumId = entity.albumId,
+                durationMs = entity.durationMs,
+                contentUri = Uri.parse(entity.contentUri),
+                artworkUri = Uri.parse(entity.artworkUri),
+                dateAdded = entity.dateAdded,
+                mimeType = entity.mimeType
+            )
+        }
+        if (cached.isNotEmpty()) {
+            _songs.value = cached
+        }
+        cached
+    }
+
     suspend fun scanDeviceMusic(): List<Song> = withContext(Dispatchers.IO) {
         val scanned = mutableListOf<Song>()
         val collection = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -186,6 +208,22 @@ class MusicRepository(
             }
         }
 
+        playlistDao.replaceAllSongs(
+            scanned.map { song ->
+                SongEntity(
+                    id = song.id,
+                    title = song.title,
+                    artist = song.artist,
+                    album = song.album,
+                    albumId = song.albumId,
+                    durationMs = song.durationMs,
+                    contentUri = song.contentUri.toString(),
+                    artworkUri = song.artworkUri.toString(),
+                    dateAdded = song.dateAdded,
+                    mimeType = song.mimeType
+                )
+            }
+        )
         _songs.value = scanned
         scanned
     }

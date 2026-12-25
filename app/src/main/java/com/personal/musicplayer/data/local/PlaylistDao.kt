@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -44,4 +45,19 @@ interface PlaylistDao {
 
     @Query("SELECT EXISTS(SELECT 1 FROM favorite_songs WHERE songId = :songId)")
     suspend fun isFavorite(songId: Long): Boolean
+
+    @Query("SELECT * FROM songs ORDER BY title COLLATE NOCASE ASC")
+    suspend fun getCachedSongs(): List<SongEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertSongs(songs: List<SongEntity>)
+
+    @Query("DELETE FROM songs")
+    suspend fun clearSongs()
+
+    @Transaction
+    suspend fun replaceAllSongs(songs: List<SongEntity>) {
+        clearSongs()
+        insertSongs(songs)
+    }
 }

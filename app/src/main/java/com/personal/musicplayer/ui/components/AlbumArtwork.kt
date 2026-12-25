@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
@@ -38,7 +39,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -70,21 +70,17 @@ fun AlbumArtwork(
     song: Song?,
     modifier: Modifier = Modifier,
     cornerRadius: Dp = 8.dp,
-    iconSize: Dp = 24.dp
+    iconSize: Dp = 24.dp,
+    imageLoader: ImageLoader = rememberAudioImageLoader()
 ) {
-    val imageLoader = rememberAudioImageLoader()
-    val request = remember(song?.id) {
-        song?.let { AudioArtworkRequest(it.contentUri, it.artworkUri) }
+    val request = remember(song?.id, song?.albumId) {
+        song?.let { AudioArtworkRequest(it.contentUri, it.artworkUri, it.albumId) }
     }
 
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(cornerRadius))
-            .background(
-                Brush.linearGradient(
-                    listOf(Color(0xFF282834), Color(0xFF181820))
-                )
-            ),
+            .background(Color(0xFF1E1E26)),
         contentAlignment = Alignment.Center
     ) {
         Icon(
@@ -116,9 +112,13 @@ fun SongRow(
     onPlayNext: (() -> Unit)? = null,
     onAddToQueue: (() -> Unit)? = null,
     extraMenuActionLabel: String? = null,
-    onExtraMenuAction: (() -> Unit)? = null
+    onExtraMenuAction: (() -> Unit)? = null,
+    imageLoader: ImageLoader = rememberAudioImageLoader()
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
+    val subtitle = remember(song.id) {
+        "${song.artist} • ${MusicUtils.formatDuration(song.durationMs)}"
+    }
 
     Row(
         modifier = Modifier
@@ -131,7 +131,8 @@ fun SongRow(
             AlbumArtwork(
                 song = song,
                 modifier = Modifier.fillMaxSize(),
-                cornerRadius = 6.dp
+                cornerRadius = 6.dp,
+                imageLoader = imageLoader
             )
             if (isCurrent) {
                 Box(
@@ -163,7 +164,7 @@ fun SongRow(
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = "${song.artist} • ${MusicUtils.formatDuration(song.durationMs)}",
+                text = subtitle,
                 fontSize = 12.sp,
                 color = TextSecondary,
                 maxLines = 1,
@@ -171,9 +172,12 @@ fun SongRow(
             )
         }
 
-        IconButton(
-            onClick = onToggleFavorite,
-            modifier = Modifier.size(34.dp)
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(CircleShape)
+                .clickable(onClick = onToggleFavorite),
+            contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
@@ -184,9 +188,12 @@ fun SongRow(
         }
 
         Box {
-            IconButton(
-                onClick = { menuExpanded = true },
-                modifier = Modifier.size(34.dp)
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .clickable { menuExpanded = true },
+                contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Rounded.MoreVert,
