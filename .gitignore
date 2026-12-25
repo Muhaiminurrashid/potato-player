@@ -11,3 +11,10 @@ local.properties
 .cxx
 *.apk
 *.aab
+*.jks
+*.keystore
+*.pem
+.env
+.env.*
+keystore.properties
+google-services.json
