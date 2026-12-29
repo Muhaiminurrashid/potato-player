@@ -10,6 +10,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.palette.graphics.Palette
+import com.personal.musicplayer.data.analytics.AnalyticsCalculator
+import com.personal.musicplayer.data.analytics.AnalyticsRange
+import com.personal.musicplayer.data.analytics.AnalyticsSummary
+import com.personal.musicplayer.data.analytics.PlaybackAnalyticsTracker
 import com.personal.musicplayer.data.local.MusicDatabase
 import com.personal.musicplayer.data.model.Album
 import com.personal.musicplayer.data.model.Playlist
@@ -47,6 +51,8 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
     private val database = MusicDatabase.getInstance(application)
     private val repository = MusicRepository(application, database.playlistDao())
+    private val analyticsDao = database.analyticsDao()
+    private val analyticsTracker = PlaybackAnalyticsTracker(analyticsDao)
     private val playerConnection = PlayerConnection(application)
 
     private val _hasPermission = MutableStateFlow(false)
@@ -72,6 +78,9 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _sleepTimer = MutableStateFlow(SleepTimerState())
     val sleepTimer: StateFlow<SleepTimerState> = _sleepTimer.asStateFlow()
+
+    private val _analyticsRange = MutableStateFlow(AnalyticsRange.ALL_TIME)
+    val analyticsRange: StateFlow<AnalyticsRange> = _analyticsRange.asStateFlow()
 
     private var sleepTimerJob: Job? = null
 
@@ -110,11 +119,19 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
+    val analyticsSummary: StateFlow<AnalyticsSummary> = combine(
+        analyticsDao.observeAllPlayEvents(),
+        analyticsRange
+    ) { events, range ->
+        AnalyticsCalculator.computeSummary(events = events, range = range)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AnalyticsSummary())
+
     init {
         playerConnection.connect()
         viewModelScope.launch {
             var lastSongId: Long? = null
             playbackState.collect { state ->
+                analyticsTracker.onPlaybackState(state)
                 val current = state.currentSong
                 if (current != null && current.id != lastSongId) {
                     if (lastSongId != null && _sleepTimer.value.endOfTrack) {
@@ -174,6 +191,16 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
     fun updateAlbumSortOrder(order: AlbumSortOrder) {
         _albumSortOrder.value = order
+    }
+
+    fun setAnalyticsRange(range: AnalyticsRange) {
+        _analyticsRange.value = range
+    }
+
+    fun clearAnalytics() {
+        viewModelScope.launch(Dispatchers.IO) {
+            analyticsDao.clearAllPlayEvents()
+        }
     }
 
     fun playSong(song: Song, queue: List<Song> = filteredSongs.value) {
@@ -311,6 +338,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
     override fun onCleared() {
         sleepTimerJob?.cancel()
+        analyticsTracker.flushAndRelease()
         repository.stopObservingMediaStore()
         playerConnection.release()
         super.onCleared()

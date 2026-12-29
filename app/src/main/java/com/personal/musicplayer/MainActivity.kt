@@ -32,6 +32,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Sync
@@ -68,6 +69,7 @@ import com.personal.musicplayer.ui.MusicViewModel
 import com.personal.musicplayer.ui.components.AddToPlaylistDialog
 import com.personal.musicplayer.ui.components.MiniPlayer
 import com.personal.musicplayer.ui.screens.AlbumsScreen
+import com.personal.musicplayer.ui.screens.AnalyticsScreen
 import com.personal.musicplayer.ui.screens.NowPlayingSheet
 import com.personal.musicplayer.ui.screens.PlaylistsScreen
 import com.personal.musicplayer.ui.screens.SongsScreen
@@ -96,6 +98,7 @@ private fun MusicPlayerApp(viewModel: MusicViewModel = viewModel()) {
     val context = LocalContext.current
     val hasPermission by viewModel.hasPermission.collectAsStateWithLifecycle()
     val isScanning by viewModel.isScanning.collectAsStateWithLifecycle()
+    val allSongs by viewModel.songs.collectAsStateWithLifecycle()
     val filteredSongs by viewModel.filteredSongs.collectAsStateWithLifecycle()
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
     val songSortOrder by viewModel.songSortOrder.collectAsStateWithLifecycle()
@@ -108,6 +111,7 @@ private fun MusicPlayerApp(viewModel: MusicViewModel = viewModel()) {
     val currentSongId by viewModel.currentSongId.collectAsStateWithLifecycle()
     val dominantColor by viewModel.dominantColor.collectAsStateWithLifecycle()
     val sleepTimer by viewModel.sleepTimer.collectAsStateWithLifecycle()
+    val analyticsSummary by viewModel.analyticsSummary.collectAsStateWithLifecycle()
 
     val audioPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         Manifest.permission.READ_MEDIA_AUDIO
@@ -170,7 +174,8 @@ private fun MusicPlayerApp(viewModel: MusicViewModel = viewModel()) {
                         text = when (selectedTab) {
                             0 -> "Potato Music Player"
                             1 -> "Albums"
-                            else -> "Playlists"
+                            2 -> "Playlists"
+                            else -> "Your Wrapped"
                         },
                         fontSize = 19.sp,
                         fontWeight = FontWeight.Bold,
@@ -293,6 +298,25 @@ private fun MusicPlayerApp(viewModel: MusicViewModel = viewModel()) {
                                 indicatorColor = PrimaryAccent.copy(alpha = 0.14f)
                             )
                         )
+                        NavigationBarItem(
+                            selected = selectedTab == 3,
+                            onClick = { selectedTab = 3 },
+                            icon = {
+                                Icon(
+                                    Icons.Rounded.Insights,
+                                    contentDescription = "Wrapped",
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            },
+                            label = { Text("Wrapped", fontSize = 11.sp) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = PrimaryAccent,
+                                selectedTextColor = PrimaryAccent,
+                                unselectedIconColor = TextSecondary,
+                                unselectedTextColor = TextSecondary,
+                                indicatorColor = PrimaryAccent.copy(alpha = 0.14f)
+                            )
+                        )
                     }
                 }
             }
@@ -356,7 +380,7 @@ private fun MusicPlayerApp(viewModel: MusicViewModel = viewModel()) {
                             }
                         )
 
-                        else -> PlaylistsScreen(
+                        2 -> PlaylistsScreen(
                             playlists = playlists,
                             favoriteSongs = favoriteSongs,
                             currentSongId = currentSongId,
@@ -377,6 +401,16 @@ private fun MusicPlayerApp(viewModel: MusicViewModel = viewModel()) {
                                 viewModel.addToQueue(song)
                                 Toast.makeText(context, "Added to queue", Toast.LENGTH_SHORT).show()
                             }
+                        )
+
+                        else -> AnalyticsScreen(
+                            summary = analyticsSummary,
+                            songs = allSongs,
+                            currentSongId = currentSongId,
+                            onSelectRange = viewModel::setAnalyticsRange,
+                            onPlaySong = viewModel::playSong,
+                            onShuffleAll = { viewModel.shuffleAndPlay(allSongs) },
+                            onClearAnalytics = viewModel::clearAnalytics
                         )
                     }
                 }
