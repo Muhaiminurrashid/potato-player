@@ -12,13 +12,15 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         PlaylistEntity::class,
         PlaylistSongCrossRef::class,
         FavoriteSongEntity::class,
-        SongEntity::class
+        SongEntity::class,
+        PlayEventEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class MusicDatabase : RoomDatabase() {
     abstract fun playlistDao(): PlaylistDao
+    abstract fun analyticsDao(): AnalyticsDao
 
     companion object {
         @Volatile
@@ -45,6 +47,28 @@ abstract class MusicDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS play_events (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        songId INTEGER NOT NULL,
+                        songTitle TEXT NOT NULL,
+                        artist TEXT NOT NULL,
+                        album TEXT NOT NULL,
+                        albumId INTEGER NOT NULL,
+                        playedAt INTEGER NOT NULL,
+                        durationPlayedMs INTEGER NOT NULL,
+                        plays INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_play_events_playedAt ON play_events(playedAt)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_play_events_songId ON play_events(songId)")
+            }
+        }
+
         fun getInstance(context: Context): MusicDatabase {
             return instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
@@ -52,7 +76,7 @@ abstract class MusicDatabase : RoomDatabase() {
                     MusicDatabase::class.java,
                     "offline_music_player.db"
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build()
                     .also { instance = it }
             }

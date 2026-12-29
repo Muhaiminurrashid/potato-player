@@ -53,3 +53,20 @@ data class SongEntity(
     val dateAdded: Long,
     val mimeType: String
 )
+
+@Entity(
+    tableName = "play_events",
+    indices = [Index(value = ["playedAt"]), Index(value = ["songId"])]
+)
+data class PlayEventEntity(
+    @PrimaryKey(autoGenerate = true)
+    val id: Long = 0L,
+    val songId: Long,
+    val songTitle: String,
+    val artist: String,
+    val album: String,
+    val albumId: Long,
+    val playedAt: Long,
+    val durationPlayedMs: Long,
+    val plays: Int
+)

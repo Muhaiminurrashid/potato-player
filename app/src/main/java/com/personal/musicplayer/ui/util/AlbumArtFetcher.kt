@@ -196,6 +196,24 @@ object MusicUtils {
         return "%d:%02d".format(minutes, seconds)
     }
 
+    fun formatListeningTime(durationMs: Long): String {
+        if (durationMs < 1000L) return "0s"
+        val totalSeconds = durationMs / 1000L
+        if (totalSeconds < 60L) return "${totalSeconds}s"
+        val totalMinutes = totalSeconds / 60L
+        val remSeconds = totalSeconds % 60L
+        if (totalMinutes < 60L) {
+            return if (totalMinutes < 10L && remSeconds > 0L) {
+                "${totalMinutes}m ${remSeconds}s"
+            } else {
+                "${totalMinutes}m"
+            }
+        }
+        val hours = totalMinutes / 60L
+        val remMinutes = totalMinutes % 60L
+        return if (remMinutes > 0L) "${hours}h ${remMinutes}m" else "${hours}h"
+    }
+
     fun matchesQuery(title: String, artist: String, album: String, query: String): Boolean {
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return true
